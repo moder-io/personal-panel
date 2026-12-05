@@ -1,0 +1,14 @@
+{
+  "title": "Mi panel",
+  "language": "es",
+  "theme": "dark",
+  "accent": "#8be0b3",
+  "refreshSeconds": 5,
+  "widgets": ["cpu", "memory", "disk", "system", "battery", "links", "notes", "tasks"],
+  "disks": ["/"],
+  "links": [
+    {"name": "Fedora", "url": "https://fedoraproject.org", "group": "Linux"},
+    {"name": "Documentación", "url": "https://docs.fedoraproject.org", "group": "Linux"},
+    {"name": "GitHub", "url": "https://github.com", "group": "Desarrollo"}
+  ]
+}
