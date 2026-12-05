@@ -1,15 +1,35 @@
 import { invoke } from '@tauri-apps/api/core';
+import { Command, Menu, X } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Dashboard, type Run } from './dashboard';
+import { icons } from './icons';
 import { names } from './i18n';
 import { Settings } from './settings';
 import { Processes, SystemData, type SystemDataValue } from './system';
-import { modules, type Bootstrap, type Config, type Page, type Process, type Profile, type Snapshot } from './types';
+import type { Bootstrap, Config, Page, Process, Profile, Snapshot } from './types';
 import { Backup, FolderAnalysis } from './files';
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/dm-sans';
 import './style.css';
 
-const pages: Page[] = ['dashboard', 'hardware', 'processes', ...modules, 'terminal', 'backups', 'settings'];
+const groups: {es: string; en: string; pages: Page[]}[] = [
+  {es: 'Equipo', en: 'Computer', pages: ['dashboard', 'hardware', 'processes', 'storage', 'network', 'energy', 'peripherals']},
+  {es: 'Escritorio', en: 'Desktop', pages: ['displays', 'sound', 'applications', 'services', 'desktop', 'security']},
+  {es: 'Herramientas', en: 'Tools', pages: ['terminal', 'backups', 'diagnostics', 'settings']},
+];
+
+function Clock({lang}: {lang: Config['language']}) {
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) setClock(new Date()); }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <div className="calendar">
+    <time id="date" dateTime={clock.toISOString()}>{clock.toLocaleDateString(lang, {dateStyle: 'full'})}</time>
+    <time id="clock" dateTime={clock.toISOString()}>{clock.toLocaleTimeString(lang, {hour: '2-digit', minute: '2-digit'})}</time>
+  </div>;
+}
 
 const Terminal = lazy(() => import('./terminal').then(module => ({default: module.Terminal})));
 
@@ -53,7 +73,9 @@ function App() {
   const [base, setBase] = useState<Config>();
   const [profile, setProfile] = useState<Profile>();
   const [page, setPage] = useState<Page>('dashboard');
-  const [clock, setClock] = useState(() => new Date());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState('');
   const [section, setSection] = useState<SystemDataValue | null>(null);
   const [revision, setRevision] = useState(0);
@@ -79,8 +101,6 @@ function App() {
       profileRef.current = value.profile;
       persisted.current = value.profile;
     }).catch(error => setError(String(error)));
-    const timer = setInterval(() => { if (!document.hidden) setClock(new Date()); }, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -138,41 +158,80 @@ function App() {
   }, []);
 
   function navigate(next: Page) {
+    setMenuOpen(false);
+    heading.current?.focus({preventScroll: true});
     if (next === page) return;
+    window.scrollTo(0, 0);
     setSection(null);
     setError('');
     if (next === 'terminal') setTerminalVisited(true);
     setPage(next);
   }
 
-  if (!profile || !config) return <main><h1>Personal Panel</h1><p role="status">{error || 'Cargando…'}</p></main>;
-  return <main>
-    <header className="masthead">
-      <div><time id="date" dateTime={clock.toISOString()}>{clock.toLocaleDateString(lang, {dateStyle: 'full'})}</time>
-        <h1>{page === 'dashboard' ? config.title : labels[page]}</h1></div>
-      <div className="toolbar">
-        <time id="clock" dateTime={clock.toISOString()}>{clock.toLocaleTimeString(lang)}</time>
+  if (!profile || !config) return <main className="boot-screen">
+    <span className="brand-icon"><Command aria-hidden="true"/></span>
+    <h1>Personal Panel</h1><p role="status">{error || 'Cargando…'}</p>
+  </main>;
+
+  return <div className="app-shell">
+    <aside className="sidebar" onKeyDown={event => {
+      if (event.key === 'Escape' && menuOpen) {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    }}>
+      <div className="sidebar-header">
+        <button className="brand" onClick={() => navigate('dashboard')}>
+          <span className="brand-icon"><Command aria-hidden="true"/></span>Personal Panel
+        </button>
+        <button className="menu-toggle" ref={menuButton} aria-controls="app-navigation" aria-expanded={menuOpen}
+          aria-label={menuOpen ? (es ? 'Cerrar menú' : 'Close menu') : (es ? 'Abrir menú' : 'Open menu')}
+          onClick={() => setMenuOpen(open => !open)}>
+          {menuOpen ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}
+        </button>
+      </div>
+      <nav id="app-navigation" aria-label={es ? 'Módulos' : 'Modules'} className="navigation" data-open={menuOpen}>
+        {groups.map(group => <div key={group.en} className="nav-group">
+          <h2>{es ? group.es : group.en}</h2>
+          {group.pages.map(item => {
+            const Icon = icons[item];
+            return <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => navigate(item)}>
+              <Icon size={17} aria-hidden="true"/><span>{labels[item]}</span>
+            </button>;
+          })}
+        </div>)}
+      </nav>
+    </aside>
+    <main>
+      <div className="topbar">
         <label className="theme-control">{es ? 'Tema' : 'Theme'} <select value={config.theme} onChange={event => update({config: {...config, theme: event.target.value as Config['theme']}})}>
           <option value="dark">{es ? 'Oscuro' : 'Dark'}</option><option value="light">{es ? 'Claro' : 'Light'}</option>
           <option value="system">{es ? 'Del sistema' : 'System'}</option>
         </select></label>
       </div>
-    </header>
-    <nav aria-label={es ? 'Módulos' : 'Modules'} className="navigation">{pages.map(item =>
-      <button key={item} aria-current={page === item ? 'page' : undefined} onClick={() => navigate(item)}>{labels[item]}</button>
-    )}</nav>
-    {error && <div role="alert" className="error-box"><span>{error}</span><button onClick={() => setError('')}>{es ? 'Cerrar' : 'Dismiss'}</button></div>}
-    {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} save={update} run={run}/>
-      : page === 'processes' ? <Processes data={processes ?? []} lang={lang} run={run}/>
-      : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} update={update} run={run}/>
-      : page === 'backups' ? <Backup lang={lang} run={run}/>
-      : page === 'terminal' ? null
-      : <SystemData section={page} data={page === 'hardware' ? hardware ?? section : section} lang={lang} run={run} refresh={() => {setRevision(value => value + 1);}}/>}
-    {page === 'storage' && <FolderAnalysis lang={lang} run={run}/>}
-    {terminalVisited && <Suspense fallback={<p role="status">{es ? 'Cargando terminal…' : 'Loading terminal…'}</p>}>
-      <Terminal active={page === 'terminal'} lang={lang} theme={config.theme} run={run}/>
-    </Suspense>}
-  </main>;
+      <header className={page === 'dashboard' ? 'masthead dashboard-hero' : 'masthead'}>
+        <h1 ref={heading} tabIndex={-1}>{page === 'dashboard' ? config.title : labels[page]}</h1>
+        {page === 'dashboard' && <>
+          <div className="hero-art" aria-hidden="true"><span/><span/><span/></div>
+          <Clock lang={lang}/>
+        </>}
+      </header>
+      {error && <div role="alert" className="error-box"><span>{error}</span><button onClick={() => setError('')}>{es ? 'Cerrar' : 'Dismiss'}</button></div>}
+      {page !== 'terminal' && <div key={page} className="page-content">
+        {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} save={update} run={run}/>
+          : page === 'processes' ? <Processes data={processes ?? []} lang={lang} run={run}/>
+          : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} update={update} run={run}/>
+          : page === 'backups' ? <Backup lang={lang} run={run}/>
+          : <SystemData section={page} data={page === 'hardware' ? hardware ?? section : section} lang={lang} run={run} refresh={() => {setRevision(value => value + 1);}}/>}
+        {page === 'storage' && <FolderAnalysis lang={lang} run={run}/>}
+      </div>}
+      {terminalVisited && <div className={page === 'terminal' ? 'page-content' : undefined} hidden={page !== 'terminal'}>
+        <Suspense fallback={<p role="status">{es ? 'Cargando terminal…' : 'Loading terminal…'}</p>}>
+          <Terminal active={page === 'terminal'} lang={lang} theme={config.theme} run={run}/>
+        </Suspense>
+      </div>}
+    </main>
+  </div>;
 }
 
 createRoot(document.getElementById('root')!).render(<App/>);

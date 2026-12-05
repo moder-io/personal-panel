@@ -6,7 +6,7 @@ Consulta el [estado de las funcionalidades](FEATURES.md) para ver operaciones di
 
 ## Instalación
 
-La rama de escritorio usa la versión `0.2.0`. La release `0.1.0` corresponde al prototipo anterior, que usaba HTTP local. Los paquetes de escritorio se generan con Tauri para Linux x86-64 y están disponibles después de compilar el proyecto o al publicar una release de escritorio en GitHub.
+La rama de escritorio usa la versión `0.3.0`. La release `0.1.0` corresponde al prototipo anterior, que usaba HTTP local. Los paquetes de escritorio se generan con Tauri para Linux x86-64 y están disponibles después de compilar el proyecto o al publicar una release de escritorio en GitHub.
 
 En Fedora, instala el RPM desde el directorio de descargas:
 

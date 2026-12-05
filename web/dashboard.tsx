@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { icons } from './icons';
 import { bytes, names, percent } from './i18n';
 import type { Config, Language, Profile, Snapshot, Widget } from './types';
 
@@ -8,7 +9,7 @@ type Save = (change: Partial<Profile>) => void;
 
 function Gauge({value, label, lang, children}: {value?: number | null; label: string; lang: Language; children?: ReactNode}) {
   if (value == null) return <p className="detail">{lang === 'es' ? 'Sin datos' : 'Unavailable'}</p>;
-  return <><div className="number">{percent(value, lang)}</div><progress value={value} max={100} aria-label={label}/>{children}</>;
+  return <><div className="number">{percent(value, lang)}</div><div className="meter"><progress value={value} max={100} aria-label={label}/><span aria-hidden="true" style={{width: `${Math.min(100, Math.max(0, value))}%`}}/></div>{children}</>;
 }
 
 function Tasks({profile, save, lang}: {profile: Profile; save: Save; lang: Language}) {
@@ -93,9 +94,13 @@ export function Dashboard({config, profile, data, save, run}: {config: Config; p
       case 'tasks': return <Tasks profile={profile} save={save} lang={lang}/>;
     }
   }
-  return <div className="grid">{config.widgets.map(widget => <section key={widget} className="card" aria-labelledby={`heading-${widget}`}>
-    <h2 id={`heading-${widget}`}>{labels[widget]}</h2>{body(widget)}
-  </section>)}</div>;
+  return <div className="grid dashboard-grid">{config.widgets.map((widget, index) => {
+    const Icon = icons[widget];
+    return <section key={widget} className="card widget" data-widget={widget} style={{'--step': Math.min(index, 9)} as CSSProperties} aria-labelledby={`heading-${widget}`}>
+      <h2 id={`heading-${widget}`}><span className="widget-icon"><Icon size={18} aria-hidden="true"/></span>{labels[widget]}</h2>
+      {body(widget)}
+    </section>;
+  })}</div>;
 }
 
 export function Definition({label, value}: {label: string; value: ReactNode}) {

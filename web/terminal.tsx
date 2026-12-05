@@ -11,7 +11,7 @@ interface Appearance { size: number; font: string; foreground: string; backgroun
 const fonts = ['monospace', 'DejaVu Sans Mono', 'Liberation Mono', 'JetBrains Mono'];
 const initial: Appearance = {size: 14, font: 'monospace', foreground: '', background: ''};
 
-function TerminalView({tab, active, es, appearance, theme, run}: {tab: Tab; active: boolean; es: boolean; appearance: Appearance; theme: Theme; run: Run}) {
+function TerminalView({tab, active, es, appearance, run}: {tab: Tab; active: boolean; es: boolean; appearance: Appearance; run: Run}) {
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<XTerm>(null);
   const [ended, setEnded] = useState(false);
@@ -67,18 +67,16 @@ function TerminalView({tab, active, es, appearance, theme, run}: {tab: Tab; acti
     };
   }, [tab.shell]);
 
+  const {size, font, foreground, background} = appearance;
   useEffect(() => {
     if (!terminal.current) return;
-    const light = theme === 'light' || (theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
-    terminal.current.options.fontSize = appearance.size;
-    terminal.current.options.fontFamily = appearance.font;
+    terminal.current.options.fontSize = size;
+    terminal.current.options.fontFamily = font;
     terminal.current.options.theme = {
-      foreground: appearance.foreground || (light ? '#15291e' : '#edf5f0'),
-      background: appearance.background || (light ? '#fbfdfb' : '#0e1413'),
-      cursor: appearance.foreground || (light ? '#15291e' : '#edf5f0'),
+      foreground, background, cursor: foreground,
     };
     if (active) terminal.current.focus();
-  }, [active, appearance, theme]);
+  }, [active, size, font, foreground, background]);
 
   return <section className="card terminal-card" hidden={!active}>
     <div className="shortcuts">
@@ -104,6 +102,17 @@ export function Terminal({active, lang, theme, run}: {active: boolean; lang: Lan
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [current, setCurrent] = useState(0);
   const [appearance, setAppearance] = useState(initial);
+  const [systemLight, setSystemLight] = useState(() => matchMedia('(prefers-color-scheme: light)').matches);
+  const light = theme === 'light' || (theme === 'system' && systemLight);
+  const foreground = appearance.foreground || (light ? '#241d39' : '#f5f2ff');
+  const background = appearance.background || (light ? '#f8f6fc' : '#141420');
+
+  useEffect(() => {
+    const query = matchMedia('(prefers-color-scheme: light)');
+    const onChange = (event: MediaQueryListEvent) => setSystemLight(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
   const next = useRef(0);
   const es = lang === 'es';
   useEffect(() => {
@@ -129,13 +138,13 @@ export function Terminal({active, lang, theme, run}: {active: boolean; lang: Lan
       }}>{es ? 'Nueva pestaña' : 'New tab'}</button>
       <label>{es ? 'Fuente' : 'Font'} <select value={appearance.font} onChange={event => setAppearance({...appearance, font: event.target.value})}>{fonts.map(font => <option key={font}>{font}</option>)}</select></label>
       <label>{es ? 'Tamaño' : 'Size'} <select value={appearance.size} onChange={event => setAppearance({...appearance, size: Number(event.target.value)})}>{[11, 12, 14, 16, 18, 20].map(size => <option key={size}>{size}</option>)}</select></label>
-      <label>{es ? 'Texto' : 'Text'} <input type="color" value={appearance.foreground || '#edf5f0'} onChange={event => setAppearance({...appearance, foreground: event.target.value})}/></label>
-      <label>{es ? 'Fondo' : 'Background'} <input type="color" value={appearance.background || '#0e1413'} onChange={event => setAppearance({...appearance, background: event.target.value})}/></label>
+      <label>{es ? 'Texto' : 'Text'} <input type="color" value={foreground} onChange={event => setAppearance({...appearance, foreground: event.target.value})}/></label>
+      <label>{es ? 'Fondo' : 'Background'} <input type="color" value={background} onChange={event => setAppearance({...appearance, background: event.target.value})}/></label>
     </div>
     <div className="terminal-tabs">{tabs.map(tab => <div key={tab.id}>
       <button aria-pressed={tab.id === current} onClick={() => setCurrent(tab.id)}>{tab.shell} {tab.id}</button>
       <button aria-label={`${es ? 'Cerrar pestaña' : 'Close tab'} ${tab.id}`} onClick={() => close(tab.id)}>×</button>
     </div>)}</div>
-    {tabs.map(tab => <TerminalView key={tab.id} tab={tab} active={active && current === tab.id} es={es} appearance={appearance} theme={theme} run={run}/>)}
+    {tabs.map(tab => <TerminalView key={tab.id} tab={tab} active={active && current === tab.id} es={es} appearance={{...appearance, foreground, background}} run={run}/>)}
   </div>;
 }

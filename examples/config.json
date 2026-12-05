@@ -2,7 +2,7 @@
   "title": "Mi panel",
   "language": "es",
   "theme": "dark",
-  "accent": "#8be0b3",
+  "accent": "#c1a8ff",
   "refreshSeconds": 5,
   "widgets": ["cpu", "memory", "gpu", "swap", "disk", "system", "battery", "network", "sensors", "alerts", "actions", "links", "notes", "tasks"],
   "disks": ["/"],
