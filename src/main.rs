@@ -1,134 +1,539 @@
 mod config;
+mod controls;
+mod files;
+mod linux;
 mod metrics;
+mod terminal;
 
-use axum::{
-    Json, Router,
-    extract::{Request, State},
-    http::{StatusCode, header},
-    middleware::{self, Next},
-    response::{Html, IntoResponse, Response},
-    routing::get,
-};
-use clap::Parser;
-use config::{Config, Widget};
+use config::Config;
+use linux::{Action, Module, Process, ProcessSampler, Signal};
 use metrics::Metrics;
-use std::{error::Error, net::Ipv4Addr, path::PathBuf, sync::Arc};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, Write},
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tauri::{
+    AppHandle, Manager, State,
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+};
+use tauri_plugin_autostart::ManagerExt as _;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
 
-#[derive(Parser)]
-#[command(version, about)]
-struct Args {
-    /// Read settings from this JSON file.
-    #[arg(long)]
-    config: Option<PathBuf>,
-    /// Local HTTP port.
-    #[arg(long, default_value_t = 8765, value_parser = clap::value_parser!(u16).range(1..))]
-    port: u16,
-    /// Validate settings and exit.
-    #[arg(long)]
-    check_config: bool,
+const PROFILE_MAX_BYTES: u64 = 2_000_000;
+
+#[derive(Default, Deserialize, Serialize, Clone)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+struct Profile {
+    config: Option<Value>,
+    notes: String,
+    tasks: Vec<Task>,
+    hide_tray: bool,
+    notifications: bool,
 }
 
-struct App {
-    config: Config,
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct Task {
+    text: String,
+    done: bool,
+}
+
+impl Profile {
+    fn validate(&mut self) -> Result<(), String> {
+        if self.notes.len() > 262_144
+            || self.tasks.len() > 1000
+            || self
+                .tasks
+                .iter()
+                .any(|task| task.text.trim().is_empty() || task.text.len() > 800)
+        {
+            return Err("Notes or tasks exceed the supported limits".into());
+        }
+        if let Some(config) = &mut self.config {
+            *config =
+                serde_json::to_value(Config::parse(&config.to_string()).map_err(error_string)?)
+                    .map_err(error_string)?;
+        }
+        Ok(())
+    }
+}
+
+struct Desktop {
+    profile: Mutex<Profile>,
+    source: Config,
+    file: PathBuf,
     metrics: Metrics,
-    port: u16,
+    processes: Mutex<ProcessSampler>,
 }
 
-async fn local_only(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    let host = request
-        .headers()
-        .get(header::HOST)
-        .and_then(|value| value.to_str().ok());
-    if host != Some(&format!("127.0.0.1:{}", app.port))
-        && host != Some(&format!("localhost:{}", app.port))
+fn error_string(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+fn write_json(
+    path: &std::path::Path,
+    value: &impl Serialize,
+    max_bytes: Option<u64>,
+) -> Result<(), String> {
+    let parent = path.parent().ok_or("Invalid path")?;
+    fs::create_dir_all(parent).map_err(error_string)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(error_string)?;
+    serde_json::to_writer_pretty(&mut temporary, value).map_err(error_string)?;
+    temporary.flush().map_err(error_string)?;
+    if let Some(limit) = max_bytes
+        && temporary.as_file().metadata().map_err(error_string)?.len() > limit
     {
-        return StatusCode::FORBIDDEN.into_response();
+        return Err("Profile exceeds 2 MB".into());
     }
-    let mut response = next.run(request).await;
-    let headers = response.headers_mut();
-    for (name, value) in [
-        ("cache-control", "no-store"),
-        ("referrer-policy", "no-referrer"),
-        ("x-content-type-options", "nosniff"),
-        (
-            "content-security-policy",
-            "default-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-        ),
-    ] {
-        headers.insert(name, axum::http::HeaderValue::from_static(value));
+    temporary.as_file().sync_all().map_err(error_string)?;
+    temporary.persist(path).map_err(error_string)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn profile(state: State<'_, Arc<Desktop>>) -> Result<Value, String> {
+    let profile = state.profile.lock().map_err(error_string)?;
+    Ok(json!({"profile": *profile, "config": state.source}))
+}
+
+#[tauri::command]
+fn save_profile(
+    app: AppHandle,
+    state: State<'_, Arc<Desktop>>,
+    mut value: Profile,
+) -> Result<(), String> {
+    value.validate()?;
+    let mut current = state.profile.lock().map_err(error_string)?;
+    write_json(&state.file, &value, Some(PROFILE_MAX_BYTES))?;
+    if current.hide_tray != value.hide_tray
+        && let Some(tray) = app.tray_by_id("panel")
+        && let Err(error) = tray.set_visible(!value.hide_tray)
+    {
+        eprintln!("System tray: {error}");
     }
-    response
+    *current = value;
+    Ok(())
 }
 
-fn stylesheet(content: impl IntoResponse) -> impl IntoResponse {
-    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], content)
+#[tauri::command]
+async fn dashboard(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Desktop>>,
+) -> Result<Value, String> {
+    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+        return Ok(Value::Null);
+    }
+    let state = Arc::clone(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let custom = state.profile.lock().map_err(error_string)?.config.clone();
+        let config = custom
+            .map(|config| Config::parse(&config.to_string()).map_err(error_string))
+            .transpose()?;
+        Ok(state
+            .metrics
+            .snapshot(config.as_ref().unwrap_or(&state.source)))
+    })
+    .await
+    .map_err(error_string)?
 }
 
-fn router(app: Arc<App>) -> Router {
-    Router::new()
-        .route(
-            "/",
-            get(|| async { Html(include_str!("../web/index.html")) }),
-        )
-        .route(
-            "/style.css",
-            get(|| async { stylesheet(include_str!("../web/style.css")) }),
-        )
-        .route(
-            "/app.js",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    include_str!("../web/app.js"),
-                )
-            }),
-        )
-        .route(
-            "/accent.css",
-            get(|State(app): State<Arc<App>>| async move {
-                stylesheet(format!(":root {{ --accent: {}; }}", app.config.accent))
-            }),
-        )
-        .route(
-            "/api/config",
-            get(|State(app): State<Arc<App>>| async move { Json(&app.config).into_response() }),
-        )
-        .route(
-            "/api/metrics",
-            get(|State(app): State<Arc<App>>| async move {
-                match tokio::task::spawn_blocking(move || app.metrics.snapshot(&app.config)).await {
-                    Ok(snapshot) => Json(snapshot).into_response(),
-                    Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                }
-            }),
-        )
-        .layer(middleware::from_fn_with_state(app.clone(), local_only))
-        .with_state(app)
+#[tauri::command]
+async fn hardware(window: tauri::WebviewWindow) -> Result<Value, String> {
+    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+        return Ok(Value::Null);
+    }
+    tauri::async_runtime::spawn_blocking(linux::hardware)
+        .await
+        .map_err(error_string)
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn Error>> {
-    let args = Args::parse();
-    let config = Config::load(args.config.as_deref())?;
-    if args.check_config {
-        println!("Configuration valid");
+#[tauri::command]
+async fn processes(
+    window: tauri::WebviewWindow,
+    state: State<'_, Arc<Desktop>>,
+) -> Result<Option<Vec<Process>>, String> {
+    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+        return Ok(None);
+    }
+    let state = Arc::clone(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(Some(state.processes.lock().map_err(error_string)?.sample()))
+    })
+    .await
+    .map_err(error_string)?
+}
+
+#[tauri::command]
+async fn system_module(window: tauri::WebviewWindow, section: Module) -> Result<Value, String> {
+    let mut result = tauri::async_runtime::spawn_blocking(move || linux::module(section))
+        .await
+        .map_err(error_string)?;
+    result["kdeSettings"] = json!(controls::kde_available());
+    if section == Module::Storage {
+        result["smart"] = linux::disk_health().await.unwrap_or(Value::Null);
+    }
+    if section == Module::Displays {
+        let monitors = window.available_monitors().map_err(error_string)?;
+        result["desktopMonitors"] = json!(monitors.iter().map(|monitor| {
+            json!({"model": monitor.name(), "width": monitor.size().width, "height": monitor.size().height,
+                "x": monitor.position().x, "y": monitor.position().y, "scale": monitor.scale_factor()})
+        }).collect::<Vec<_>>());
+    }
+    Ok(result)
+}
+
+async fn confirm(
+    app: AppHandle,
+    es: bool,
+    action_es: String,
+    action_en: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let message = if es { action_es } else { action_en };
+        if app
+            .dialog()
+            .message(message)
+            .title("Personal Panel")
+            .buttons(MessageDialogButtons::YesNo)
+            .blocking_show()
+        {
+            Ok(())
+        } else {
+            Err(if es {
+                "Operación cancelada"
+            } else {
+                "Operation canceled"
+            }
+            .into())
+        }
+    })
+    .await
+    .map_err(error_string)?
+}
+
+#[tauri::command]
+async fn process_signal(
+    app: AppHandle,
+    pid: u32,
+    start: u64,
+    signal: Signal,
+    es: bool,
+) -> Result<(), String> {
+    let (spanish, english) = match signal {
+        Signal::Terminate => ("Finalizar", "Terminate"),
+        Signal::Pause => ("Pausar", "Pause"),
+        Signal::Resume => ("Reanudar", "Resume"),
+    };
+    confirm(
+        app,
+        es,
+        format!("¿{spanish} el proceso {pid}?"),
+        format!("{english} process {pid}?"),
+    )
+    .await?;
+    linux::signal_process(pid, start, signal)
+}
+
+#[tauri::command]
+async fn power_action(app: AppHandle, action: Action, es: bool) -> Result<(), String> {
+    let (spanish, english) = match action {
+        Action::PowerOff => ("apagar", "shut down"),
+        Action::Restart => ("reiniciar", "restart"),
+        Action::Suspend => ("suspender", "suspend"),
+        Action::Lock => ("bloquear", "lock"),
+    };
+    confirm(
+        app,
+        es,
+        format!("¿Quieres {spanish} el equipo?"),
+        format!("Do you want to {english} this computer?"),
+    )
+    .await?;
+    linux::power(action).await
+}
+
+#[tauri::command]
+fn autostart_status(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(error_string)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let manager = app.autolaunch();
+    if enabled {
+        manager.enable()
+    } else {
+        manager.disable()
+    }
+    .map_err(error_string)
+}
+
+#[tauri::command]
+fn native_notification(
+    app: AppHandle,
+    state: State<'_, Arc<Desktop>>,
+    key: &str,
+    es: bool,
+) -> Result<(), String> {
+    if !state.profile.lock().map_err(error_string)?.notifications {
         return Ok(());
     }
+    let body = match (key, es) {
+        ("test", true) => "Las notificaciones están activadas.",
+        ("test", false) => "Notifications are enabled.",
+        ("batteryLow", true) => "La batería está baja.",
+        ("batteryLow", false) => "Battery is low.",
+        ("memoryHigh", true) => "El uso de memoria supera el 90 %.",
+        ("memoryHigh", false) => "Memory usage is above 90%.",
+        _ => return Err("Unknown notification".into()),
+    };
+    app.notification()
+        .builder()
+        .title("Personal Panel")
+        .body(body)
+        .show()
+        .map_err(error_string)
+}
 
-    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, args.port)).await?;
-    let app = Arc::new(App {
-        config,
-        metrics: Metrics::default(),
-        port: args.port,
-    });
-    if app.config.widgets.contains(&Widget::Cpu) {
-        app.metrics.cpu();
+#[tauri::command]
+fn open_link(app: AppHandle, state: State<'_, Arc<Desktop>>, index: usize) -> Result<(), String> {
+    let profile = state.profile.lock().map_err(error_string)?;
+    let config = profile
+        .config
+        .clone()
+        .unwrap_or_else(|| json!(state.source));
+    let url = config["links"]
+        .get(index)
+        .and_then(|link| link["url"].as_str())
+        .ok_or("Unknown link")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(error_string)
+}
+
+#[tauri::command]
+async fn transfer_profile(
+    app: AppHandle,
+    state: State<'_, Arc<Desktop>>,
+    export: bool,
+    es: bool,
+) -> Result<Option<Profile>, String> {
+    let state = Arc::clone(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = app.dialog().file().add_filter("JSON", &["json"]);
+        let selection = if export {
+            dialog
+                .set_file_name("personal-panel.json")
+                .blocking_save_file()
+        } else {
+            dialog.blocking_pick_file()
+        };
+        let Some(selection) = selection else {
+            return Ok(None);
+        };
+        let path = selection.into_path().map_err(error_string)?;
+        if export {
+            let profile = state.profile.lock().map_err(error_string)?;
+            let mut export = profile.clone();
+            export.config.get_or_insert_with(|| json!(state.source));
+            write_json(&path, &export, Some(PROFILE_MAX_BYTES))?;
+            Ok(None)
+        } else {
+            let imported = read_profile(&path)?;
+            let notes = imported.notes.chars().count();
+            let tasks = imported.tasks.len();
+            let prompt = if es {
+                format!("¿Reemplazar el perfil local?\n{}\nLa importación contiene {notes} caracteres de notas y {tasks} tareas.", path.display())
+            } else {
+                format!("Replace the local profile?\n{}\nThe import contains {notes} note characters and {tasks} tasks.", path.display())
+            };
+            let confirmed = app.dialog().message(prompt).title("Personal Panel")
+                .buttons(MessageDialogButtons::YesNo).blocking_show();
+            Ok(confirmed.then_some(imported))
+        }
+    })
+    .await
+    .map_err(error_string)?
+}
+
+fn read_profile(path: &std::path::Path) -> Result<Profile, String> {
+    use std::io::Read;
+    let mut data = String::new();
+    fs::File::open(path)
+        .map_err(error_string)?
+        .take(PROFILE_MAX_BYTES + 1)
+        .read_to_string(&mut data)
+        .map_err(error_string)?;
+    if data.len() as u64 > PROFILE_MAX_BYTES {
+        return Err("Profile exceeds 2 MB".into());
     }
-    println!("Personal Panel: http://{}", listener.local_addr()?);
-    axum::serve(listener, router(app))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+    let mut profile: Profile = serde_json::from_str(&data).map_err(error_string)?;
+    profile.validate()?;
+    Ok(profile)
+}
+
+#[tauri::command]
+async fn control(app: AppHandle, input: controls::Control, es: bool) -> Result<(), String> {
+    input.validate()?;
+    if let Some(message) = input.confirmation(es) {
+        confirm(app, es, message.clone(), message).await?;
+    }
+    controls::apply(input).await
+}
+
+#[tauri::command]
+async fn export_diagnostics(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let selection = app
+            .dialog()
+            .file()
+            .add_filter("JSON", &["json"])
+            .set_file_name("personal-panel-diagnostics.json")
+            .blocking_save_file();
+        if let Some(selection) = selection {
+            let path = selection.into_path().map_err(error_string)?;
+            let report = linux::module(Module::Diagnostics);
+            write_json(&path, &report, None)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(error_string)?
+}
+
+fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn main() {
+    if nix::unistd::geteuid().is_root() {
+        eprintln!("Run Personal Panel as your desktop user.");
+        std::process::exit(1);
+    }
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            show_window(app)
+        }))
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .setup(|app| {
+            let source = Config::load(None)?;
+            let file = app.path().app_data_dir()?.join("profile.json");
+            let profile = match fs::metadata(&file) {
+                Ok(_) => read_profile(&file).map_err(io::Error::other)?,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Profile::default(),
+                Err(error) => return Err(error.into()),
+            };
+            let hide_tray = profile.hide_tray;
+            app.manage(Arc::new(Mutex::new(terminal::Terminals::default())));
+            let metrics = Metrics::default();
+            metrics.cpu();
+            app.manage(Arc::new(Desktop {
+                profile: Mutex::new(profile),
+                source,
+                file,
+                metrics,
+                processes: Mutex::default(),
+            }));
+            let open = MenuItem::with_id(app, "open", "Personal Panel", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit / Salir", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let mut builder = TrayIconBuilder::with_id("panel")
+                .menu(&menu)
+                .tooltip("Personal Panel")
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => show_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                });
+            if let Some(icon) = app.default_window_icon() {
+                builder = builder.icon(icon.clone());
+            }
+            match builder.build(app) {
+                Ok(tray) if hide_tray => {
+                    let _ = tray.set_visible(false);
+                }
+                Ok(_) => {}
+                Err(error) => eprintln!("System tray unavailable: {error}"),
+            }
+            show_window(app.handle());
+            Ok(())
         })
-        .await?;
-    Ok(())
+        .invoke_handler(tauri::generate_handler![
+            profile,
+            save_profile,
+            dashboard,
+            hardware,
+            processes,
+            system_module,
+            process_signal,
+            power_action,
+            autostart_status,
+            set_autostart,
+            native_notification,
+            open_link,
+            transfer_profile,
+            control,
+            export_diagnostics,
+            terminal::terminal_shells,
+            terminal::terminal_open,
+            terminal::terminal_input,
+            terminal::terminal_resize,
+            terminal::terminal_close,
+            terminal::terminal_copy,
+            terminal::terminal_paste,
+            files::scan_folder,
+            files::create_backup
+        ])
+        .run(tauri::generate_context!())
+        .expect("Personal Panel failed to start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oversized_profile_preserves_the_previous_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("profile.json");
+        let mut profile = Profile {
+            notes: "Previous notes".into(),
+            ..Profile::default()
+        };
+        write_json(&file, &profile, Some(PROFILE_MAX_BYTES)).unwrap();
+        profile.tasks = vec![
+            Task {
+                text: "\0".repeat(800),
+                done: false
+            };
+            500
+        ];
+        profile.validate().unwrap();
+        assert!(write_json(&file, &profile, Some(PROFILE_MAX_BYTES)).is_err());
+        assert_eq!(read_profile(&file).unwrap().notes, "Previous notes");
+    }
 }

@@ -1,0 +1,103 @@
+import { invoke } from '@tauri-apps/api/core';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { bytes, names, percent } from './i18n';
+import type { Config, Language, Profile, Snapshot, Widget } from './types';
+
+export type Run = (action: () => Promise<unknown>) => Promise<void>;
+type Save = (change: Partial<Profile>) => void;
+
+function Gauge({value, label, lang, children}: {value?: number | null; label: string; lang: Language; children?: ReactNode}) {
+  if (value == null) return <p className="detail">{lang === 'es' ? 'Sin datos' : 'Unavailable'}</p>;
+  return <><div className="number">{percent(value, lang)}</div><progress value={value} max={100} aria-label={label}/>{children}</>;
+}
+
+function Tasks({profile, save, lang}: {profile: Profile; save: Save; lang: Language}) {
+  const [text, setText] = useState('');
+  const es = lang === 'es';
+  function add(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    save({tasks: [...profile.tasks, {text: text.trim(), done: false}]});
+    setText('');
+  }
+  return <><form onSubmit={add}>
+    <input type="text" required maxLength={200} aria-label={es ? 'Nueva tarea' : 'New task'} placeholder={es ? 'Nueva tarea' : 'New task'} value={text} onChange={event => setText(event.target.value)} />
+    <button>{es ? 'Añadir' : 'Add'}</button>
+  </form>
+  {profile.tasks.length === 0 && <p className="detail">{es ? 'Sin tareas' : 'No tasks'}</p>}
+  <ul>{profile.tasks.map((task, index) => <li key={index}><label>
+    <input type="checkbox" checked={task.done} onChange={event => save({tasks: profile.tasks.map((value, position) => position === index ? {...value, done: event.target.checked} : value)})}/>
+    <span>{task.text}</span></label>
+    <button aria-label={`${es ? 'Eliminar' : 'Delete'} · ${task.text}`} onClick={() => save({tasks: profile.tasks.filter((_, position) => index !== position)})}>{es ? 'Eliminar' : 'Delete'}</button>
+  </li>)}</ul></>;
+}
+
+function duration(seconds: number | null | undefined, lang: Language) {
+  if (seconds == null) return '—';
+  const units = [[86400, 'day'], [3600, 'hour'], [60, 'minute']] as const;
+  return units.flatMap(([scale, unit]) => {
+    const count = Math.floor((seconds ?? 0) / scale);
+    seconds = (seconds ?? 0) % scale;
+    return count || scale === 60 ? new Intl.NumberFormat(lang, {style: 'unit', unit, unitDisplay: 'narrow'}).format(count) : [];
+  }).join(' ');
+}
+
+export function Dashboard({config, profile, data, save, run}: {config: Config; profile: Profile; data: Snapshot; save: Save; run: Run}) {
+  const lang = config.language;
+  const es = lang === 'es';
+  const labels = names(lang);
+  const empty = (message = es ? 'Sin datos' : 'Unavailable') => <p className="detail">{message}</p>;
+  const resource = (usage: Snapshot['memory'], label: string) => <Gauge value={usage?.percent} label={label} lang={lang}>
+    {usage && <p className="detail">{bytes(usage.used, lang)} / {bytes(usage.total, lang)}</p>}
+  </Gauge>;
+  function body(widget: Widget): ReactNode {
+    switch (widget) {
+      case 'cpu': return <Gauge value={data.cpu} label={labels.cpu} lang={lang}/>;
+      case 'memory': return resource(data.memory, labels.memory);
+      case 'swap': return resource(data.swap, labels.swap);
+      case 'gpu': return data.gpu?.length ? data.gpu.map(gpu => <div key={gpu.card}><h3>{gpu.card} · {gpu.driver ?? gpu.vendor ?? '—'}</h3>
+        <Gauge value={gpu.percent} label={gpu.card} lang={lang}>{gpu.memoryTotal != null && <p className="detail">{bytes(gpu.memoryUsed, lang)} / {bytes(gpu.memoryTotal, lang)}</p>}</Gauge></div>) : empty();
+      case 'disk': return data.disk?.length ? data.disk.map((disk, index) => <div key={index}><h3>{disk.path}</h3>{resource(disk.usage, disk.path)}</div>) : empty();
+      case 'system': return <dl>{[
+        [es ? 'Equipo' : 'Host', data.system?.hostname], [es ? 'Distribución' : 'Distribution', data.system?.distro],
+        ['Kernel', data.system?.kernel], [labels.desktop, data.system?.desktop], [es ? 'Sesión' : 'Session', data.system?.session],
+        [es ? 'En marcha' : 'Uptime', duration(data.system?.uptime, lang)],
+      ].map(([label, value]) => <Definition key={label} label={label ?? ''} value={value ?? '—'}/>)}</dl>;
+      case 'battery': return data.battery?.length ? data.battery.map(battery => <div key={battery.name}>
+        <h3>{battery.name}</h3><Gauge value={battery.percent} label={battery.name} lang={lang}><p className="detail">{battery.status}</p></Gauge>
+      </div>) : empty(data.battery && (es ? 'Batería no detectada' : 'No battery detected') || undefined);
+      case 'network': return <dl>
+        <Definition label={es ? 'Bajada' : 'Download'} value={bytes(data.network?.download, lang, true)}/>
+        <Definition label={es ? 'Subida' : 'Upload'} value={bytes(data.network?.upload, lang, true)}/>
+      </dl>;
+      case 'sensors': {
+        const readings = data.sensors?.filter(sensor => sensor.unit === '°C');
+        return readings?.length ? <dl className="sensor-list">{readings.map((sensor, index) => <Definition key={index}
+          label={`${sensor.device} · ${sensor.sensor}`} value={`${sensor.value.toLocaleString(lang, {maximumFractionDigits: 1})} °C`}/>)}</dl> : empty();
+      }
+      case 'alerts': return data.alerts?.length ? data.alerts.map(alert => <p key={alert} className="warning">{alert === 'memoryHigh'
+        ? es ? 'Memoria por encima del 90 %' : 'Memory above 90%'
+        : es ? 'Batería baja' : 'Battery is low'}</p>) : empty(data.alerts && (es ? 'Sin alertas' : 'No alerts') || undefined);
+      case 'actions': return <div className="shortcuts">{[
+        ['lock', es ? 'Bloquear' : 'Lock'], ['suspend', es ? 'Suspender' : 'Suspend'],
+        ['restart', es ? 'Reiniciar' : 'Restart'], ['powerOff', es ? 'Apagar' : 'Shut down'],
+      ].map(([action, label]) => <button key={action} onClick={() => void run(() => invoke('power_action', {action, es}))}>{label}</button>)}</div>;
+      case 'links': {
+        const groups = new Map<string, number[]>();
+        config.links.forEach((link, index) => groups.set(link.group, [...(groups.get(link.group) ?? []), index]));
+        return groups.size ? Array.from(groups, ([group, indexes]) => <div key={group}>{group && <h3>{group}</h3>}
+          <div className="shortcuts">{indexes.map(index => <button key={index} onClick={() => void run(() => invoke('open_link', {index}))}>{config.links[index].name}</button>)}</div>
+        </div>) : empty(es ? 'Sin accesos configurados' : 'No links configured');
+      }
+      case 'notes': return <textarea value={profile.notes} maxLength={65000} aria-label={labels.notes} placeholder={es ? 'Escribe una nota…' : 'Write a note…'} onChange={event => save({notes: event.target.value})}/>;
+      case 'tasks': return <Tasks profile={profile} save={save} lang={lang}/>;
+    }
+  }
+  return <div className="grid">{config.widgets.map(widget => <section key={widget} className="card" aria-labelledby={`heading-${widget}`}>
+    <h2 id={`heading-${widget}`}>{labels[widget]}</h2>{body(widget)}
+  </section>)}</div>;
+}
+
+export function Definition({label, value}: {label: string; value: ReactNode}) {
+  return <><dt>{label}</dt><dd>{value}</dd></>;
+}

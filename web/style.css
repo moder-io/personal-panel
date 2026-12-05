@@ -56,7 +56,7 @@ dt { color: var(--muted); }
 dd { margin: 0; }
 .shortcuts { display: flex; gap: 8px; flex-wrap: wrap; }
 a, button, select, textarea, input { color: inherit; font: inherit; }
-a, button, select, textarea, input[type="text"] {
+a, button, select, textarea, input[type="text"], input[type="url"] {
   border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--bg);
 }
 a { text-decoration: none; }
@@ -72,3 +72,54 @@ li { display: flex; justify-content: space-between; gap: 8px; align-items: cente
 li label { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 li input:checked + span { text-decoration: line-through; color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.navigation { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 22px; }
+.navigation button { font-size: .88rem; }
+.navigation button[aria-current="page"] { color: var(--text); background: var(--panel); border-color: var(--accent); }
+.theme-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.theme-control select { color: var(--text); }
+.sensor-list { max-height: 160px; overflow: auto; }
+.warning { border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+.error-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--line); padding: 10px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.section-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.section-controls input { flex: 0 1 270px; }
+.table-scroll { max-width: 100%; max-height: 520px; overflow: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+thead th { position: sticky; top: 0; background: var(--panel); }
+.table-button { padding: 1px 5px; background: transparent; border-color: transparent; text-align: left; }
+.table-button:hover { border-color: var(--line); }
+.process-detail { display: grid; gap: 11px; justify-items: start; border-bottom: 1px solid var(--line); margin-bottom: 14px; padding-bottom: 14px; }
+.process-detail dl { width: min(460px, 100%); }
+.system-grid { display: grid; gap: 14px; }
+pre { margin: 0; overflow: auto; max-height: 430px; white-space: pre; font-size: .88rem; }
+.settings-form { display: grid; gap: 14px; }
+.settings-desktop { margin-top: 16px; }
+.settings-desktop .shortcuts { margin-top: 14px; }
+.fields { display: grid; gap: 12px; }
+.fields input[type="number"] { color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+.fields label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fields input[type="text"] { flex: 0 1 300px; }
+.link-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  align-items: end; gap: 10px; min-inline-size: 0; margin: 0 0 12px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+}
+.link-fields label { display: grid; gap: 5px; }
+.link-fields input { min-width: 0; width: 100%; }
+.link-fields button { justify-self: start; }
+.widget-order { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 6px 20px; }
+.widget-order button { margin-left: 4px; }
+button:disabled { opacity: .48; cursor: default; }
+.save-button { justify-self: start; border-color: var(--accent); }
+.terminal-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+.terminal-tabs > div { display: flex; }
+.terminal-tabs button[aria-pressed="true"] { border-color: var(--accent); }
+.terminal-card .shortcuts { margin-bottom: 10px; }
+.terminal-screen { min-height: 260px; height: 52vh; overflow: hidden; }
+.files-card { margin-top: 16px; }
+.files-card details { margin-top: 10px; }
+.files-card summary { cursor: pointer; }
+.files-card strong { white-space: nowrap; }
+
+.native-settings { margin-bottom: 14px; }

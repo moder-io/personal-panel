@@ -22,6 +22,12 @@ pub enum Widget {
     Links,
     Notes,
     Tasks,
+    Swap,
+    Gpu,
+    Sensors,
+    Network,
+    Alerts,
+    Actions,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -85,7 +91,7 @@ impl Config {
         }
     }
 
-    fn parse(raw: &str) -> Result<Self, Box<dyn Error>> {
+    pub fn parse(raw: &str) -> Result<Self, Box<dyn Error>> {
         let mut values = serde_json::from_str::<serde_json::Map<String, Value>>(DEFAULTS)?;
         values.extend(serde_json::from_str::<serde_json::Map<String, Value>>(raw)?);
         let config: Self = serde_json::from_value(Value::Object(values))?;

@@ -1,3 +1,5 @@
 /target/
 /dist/
 /config.local.json
+/node_modules/
+/gen/schemas/

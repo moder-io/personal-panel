@@ -6,6 +6,7 @@ use std::{fs, path::Path, sync::Mutex};
 #[derive(Default)]
 pub struct Metrics {
     cpu: Mutex<Cpu>,
+    network: Mutex<Option<(std::time::Instant, u64, u64)>>,
 }
 
 #[derive(Default)]
@@ -14,7 +15,7 @@ struct Cpu {
     percent: Option<f64>,
 }
 
-fn read(path: impl AsRef<Path>) -> Option<String> {
+pub(crate) fn read(path: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
@@ -35,14 +36,49 @@ impl Metrics {
                 idle += counter;
             }
         }
-        if let Some((old_total, old_idle)) = state.previous.replace((total, idle)) {
-            if total > old_total && idle >= old_idle {
-                let elapsed = total - old_total;
-                let busy = elapsed.saturating_sub(idle - old_idle);
-                state.percent = Some(100.0 * busy as f64 / elapsed as f64);
-            }
+        if let Some((old_total, old_idle)) = state.previous.replace((total, idle))
+            && total > old_total
+            && idle >= old_idle
+        {
+            let elapsed = total - old_total;
+            let busy = elapsed.saturating_sub(idle - old_idle);
+            state.percent = Some(100.0 * busy as f64 / elapsed as f64);
         }
         state.percent
+    }
+
+    fn network(&self) -> Value {
+        let Some(source) = read("/proc/net/dev") else {
+            return Value::Null;
+        };
+        let (mut download, mut upload) = (0u64, 0u64);
+        for line in source.lines() {
+            if let Some((name, counters)) = line.split_once(':') {
+                if name.trim() == "lo" {
+                    continue;
+                }
+                let fields: Vec<_> = counters.split_whitespace().collect();
+                if let (Some(rx), Some(tx)) = (fields.first(), fields.get(8)) {
+                    download = download.saturating_add(rx.parse().unwrap_or_default());
+                    upload = upload.saturating_add(tx.parse().unwrap_or_default());
+                }
+            }
+        }
+        let mut state = self
+            .network
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let now = std::time::Instant::now();
+        let speeds = state
+            .replace((now, download, upload))
+            .and_then(|(old, rx, tx)| {
+                let seconds = (now - old).as_secs_f64();
+                Some((
+                    download.checked_sub(rx)? as f64 / seconds,
+                    upload.checked_sub(tx)? as f64 / seconds,
+                ))
+            });
+        json!({"download": speeds.map(|speed| speed.0), "upload": speeds.map(|speed| speed.1)})
     }
 
     pub fn snapshot(&self, config: &Config) -> Value {
@@ -50,7 +86,12 @@ impl Metrics {
         for widget in &config.widgets {
             let (key, value) = match widget {
                 Widget::Cpu => ("cpu", json!(self.cpu())),
-                Widget::Memory => ("memory", memory().unwrap_or(Value::Null)),
+                Widget::Memory => ("memory", memory(false).unwrap_or(Value::Null)),
+                Widget::Swap => ("swap", memory(true).unwrap_or(Value::Null)),
+                Widget::Gpu => ("gpu", crate::linux::gpus()),
+                Widget::Sensors => ("sensors", crate::linux::sensors()),
+                Widget::Network => ("network", self.network()),
+                Widget::Alerts => ("alerts", json!(alert_messages())),
                 Widget::Disk => (
                     "disk",
                     json!(
@@ -71,7 +112,7 @@ impl Metrics {
                 ),
                 Widget::System => ("system", system()),
                 Widget::Battery => ("battery", batteries()),
-                Widget::Links | Widget::Notes | Widget::Tasks => continue,
+                Widget::Links | Widget::Notes | Widget::Tasks | Widget::Actions => continue,
             };
             values.insert(key.into(), value);
         }
@@ -87,7 +128,7 @@ fn usage(total: u64, free: u64) -> Option<Value> {
     Some(json!({"total": total, "used": used, "percent": 100.0 * used as f64 / total as f64}))
 }
 
-fn memory() -> Option<Value> {
+fn memory(swap: bool) -> Option<Value> {
     let source = read("/proc/meminfo")?;
     let field = |key| -> Option<u64> {
         source
@@ -99,7 +140,15 @@ fn memory() -> Option<Value> {
             .ok()?
             .checked_mul(1024)
     };
-    usage(field("MemTotal:")?, field("MemAvailable:")?)
+    if swap {
+        let total = field("SwapTotal:")?;
+        if total == 0 {
+            return Some(json!({"total": 0, "used": 0, "percent": 0}));
+        }
+        usage(total, field("SwapFree:")?)
+    } else {
+        usage(field("MemTotal:")?, field("MemAvailable:")?)
+    }
 }
 
 fn system() -> Value {
@@ -122,7 +171,7 @@ fn system() -> Value {
     });
     let text = |path| read(path).map(|value| value.trim().to_owned());
     json!({"hostname": text("/proc/sys/kernel/hostname"), "distro": distro,
-        "kernel": text("/proc/sys/kernel/osrelease"), "uptime": uptime})
+        "kernel": text("/proc/sys/kernel/osrelease"), "uptime": uptime, "desktop": std::env::var("XDG_CURRENT_DESKTOP").ok(), "session": std::env::var("XDG_SESSION_TYPE").ok()})
 }
 
 fn batteries() -> Value {
@@ -140,4 +189,25 @@ fn batteries() -> Value {
         let status = read(path.join("status")).map(|value| value.trim().to_owned());
         Some(json!({"name": device.file_name().to_string_lossy(), "percent": percent, "status": status}))
     }).collect::<Vec<_>>())
+}
+
+fn alert_messages() -> Vec<&'static str> {
+    let mut alerts = Vec::new();
+    if memory(false)
+        .and_then(|value| value["percent"].as_f64())
+        .is_some_and(|percent| percent >= 90.0)
+    {
+        alerts.push("memoryHigh");
+    }
+    if batteries().as_array().is_some_and(|batteries| {
+        batteries.iter().any(|battery| {
+            battery["status"].as_str() == Some("Discharging")
+                && battery["percent"]
+                    .as_u64()
+                    .is_some_and(|percent| percent <= 15)
+        })
+    }) {
+        alerts.push("batteryLow");
+    }
+    alerts
 }

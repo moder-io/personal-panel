@@ -1,96 +1,71 @@
 # Personal Panel
 
-Panel personal para Fedora y otras distribuciones Linux. Ejecuta un binario Rust y abre el panel en tu navegador. La interfaz está integrada en el ejecutable y funciona sin conexión.
+Aplicación de escritorio Linux para consultar el equipo, gestionar tareas del sistema y organizar notas, tareas y accesos rápidos. Usa Rust y Tauri 2 con una interfaz React y TypeScript embebida. Se abre desde el menú de aplicaciones y funciona sin conexión. El programa no inicia un servidor HTTP ni requiere un navegador externo para su interfaz.
 
-- **Sistema** · CPU, memoria, espacio de disco, batería, distribución, kernel y tiempo de actividad.
-- **Organización** · Enlaces agrupados, notas y tareas con estado de completado.
-- **Personalización** · Español e inglés, tema claro u oscuro o según el sistema, color de acento, orden y visibilidad de los módulos, discos e intervalo de actualización.
+Consulta el [estado de las funcionalidades](FEATURES.md) para ver operaciones disponibles, requisitos y trabajo pendiente.
 
 ## Instalación
 
-Descarga el archivo para Linux en [Releases](https://github.com/moder-io/personal-panel/releases). Ejecuta `uname -m` para saber si tu equipo usa `x86_64` o `aarch64`. Los binarios de la release se compilan en Ubuntu 24.04 y requieren glibc compatible.
+La rama de escritorio usa la versión `0.2.0`. La release `0.1.0` corresponde al prototipo anterior, que usaba HTTP local. Los paquetes de escritorio se generan con Tauri para Linux x86-64 y están disponibles después de compilar el proyecto o al publicar una release de escritorio en GitHub.
 
-Desde el directorio de descargas:
-
-```sh
-tar -xzf "personal-panel-linux-$(uname -m).tar.gz"
-install -Dm755 personal-panel ~/.local/bin/personal-panel
-~/.local/bin/personal-panel
-```
-
-Abre [127.0.0.1:8765](http://127.0.0.1:8765). Usa `--port 9000` si necesitas otro puerto.
-
-### Compilar en Fedora
+En Fedora, instala el RPM desde el directorio de descargas:
 
 ```sh
-sudo dnf install rust cargo gcc git
-git clone https://github.com/moder-io/personal-panel.git
-cd personal-panel
-cargo build --release --locked
-install -Dm755 target/release/personal-panel ~/.local/bin/personal-panel
-~/.local/bin/personal-panel
+sudo dnf install ./personal-panel-linux-x86_64.rpm
 ```
 
-## Configuración
-
-Crea `${XDG_CONFIG_HOME:-$HOME/.config}/personal-panel/config.json` o pasa `--config /ruta/config.json`. Puedes copiar el [ejemplo completo](examples/config.json) o indicar solo los campos que quieres cambiar. Reinicia el panel para que se apliquen los cambios.
-
-```json
-{
-  "title": "Equipo de trabajo",
-  "language": "es",
-  "theme": "system",
-  "accent": "#9cc9fa",
-  "refreshSeconds": 10,
-  "widgets": ["system", "cpu", "disk", "links", "notes"],
-  "disks": ["/", "/home"],
-  "links": [
-    {"name": "Fedora", "url": "https://fedoraproject.org", "group": "Linux"}
-  ]
-}
-```
-
-| Campo | Valores |
-| --- | --- |
-| `title` | Nombre que aparece en el panel y en la pestaña. |
-| `language` | `es` o `en`. |
-| `theme` | `dark`, `light` o `system`. El selector del panel guarda una preferencia por navegador. |
-| `accent` | Color hexadecimal `#RRGGBB`. |
-| `refreshSeconds` | Intervalo entre lecturas, de 1 a 300 segundos. |
-| `widgets` | Lista ordenada de módulos sin duplicados. Admite `cpu`, `memory`, `disk`, `system`, `battery`, `links`, `notes` y `tasks`. |
-| `disks` | Rutas absolutas. Cada ruta muestra el uso del sistema de archivos que la contiene. |
-| `links` | Objetos con `name`, `url` HTTP(S) y `group` opcional. |
+En Debian o Ubuntu, instala el DEB:
 
 ```sh
-~/.local/bin/personal-panel --config /ruta/config.json --check-config
+sudo apt install ./personal-panel-linux-x86_64.deb
 ```
 
-Las notas, tareas y preferencias se guardan en el almacenamiento local del navegador. Se conservan al reiniciar el panel. Cada combinación de navegador, dirección y puerto tiene sus propios datos. Borrar los datos del sitio elimina ese contenido. El servidor escucha en IPv4 local y las métricas se leen directamente del equipo.
-
-## Inicio automático con systemd
-
-Desde el repositorio clonado, después de instalar el binario:
+Los dos paquetes registran **Personal Panel** en el menú de aplicaciones. Para usar el AppImage:
 
 ```sh
-install -Dm644 deploy/personal-panel.service "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/personal-panel.service"
-systemctl --user daemon-reload
-systemctl --user enable --now personal-panel.service
+chmod +x ./personal-panel-linux-x86_64.AppImage
+./personal-panel-linux-x86_64.AppImage
 ```
 
-Puedes consultar los registros con `journalctl --user -u personal-panel.service`.
+Ejecuta la aplicación con tu usuario de escritorio.
 
-## Desarrollo
+## Compilar
 
-- `src/` contiene el servidor, la validación de configuración y las métricas de Linux.
-- `web/` contiene la interfaz HTML, CSS y JavaScript embebida en el binario.
-- `examples/` contiene la configuración de ejemplo, que también sirve de configuración integrada.
-- `deploy/` contiene la unidad de systemd para el usuario.
+Requiere Rust estable, Node 22 y las [dependencias de Tauri 2 para Linux](https://v2.tauri.app/start/prerequisites/#linux). En Fedora:
 
 ```sh
+sudo dnf install gcc gcc-c++ make pkgconf-pkg-config webkit2gtk4.1-devel \
+  openssl-devel librsvg2-devel libappindicator-gtk3-devel libxdo-devel \
+  wget curl file rpm-build
+npm ci
+npm run tauri build -- -- --locked
+```
+
+Los paquetes se generan en `target/release/bundle/`. Para trabajar sobre el ejecutable sin empaquetarlo, usa `npm run tauri build -- --no-bundle`. Para ejecutar comprobaciones:
+
+```sh
+npm run build
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo run --locked
 ```
+
+## Perfil y configuración
+
+Los ajustes permiten elegir idioma, tema, color, frecuencia de muestreo y tarjetas visibles, así como ordenar las tarjetas. El perfil guarda notas, tareas y preferencias bajo el directorio de datos de usuario de Tauri. La exportación JSON incluye las notas y tareas. El inicio automático es una preferencia del escritorio y debe habilitarse en cada equipo.
+
+Puedes seguir utilizando un archivo base `${XDG_CONFIG_HOME:-$HOME/.config}/personal-panel/config.json`. Usa el [ejemplo completo](examples/config.json) como referencia. Las preferencias guardadas desde la aplicación prevalecen sobre el archivo base. Las notas y tareas de la antigua web estaban en el almacenamiento del navegador de esa versión y requieren copia manual.
+
+El panel intenta restaurar el tamaño y estado de la ventana. La restauración de la posición depende del compositor, especialmente en Wayland. La bandeja y las notificaciones dependen del escritorio. Los botones de preferencias de KDE abren módulos de Plasma mediante comandos con destinos fijos.
+
+## Estructura
+
+- `src/config.rs` valida la configuración base y los perfiles.
+- `src/metrics.rs` y `src/linux.rs` leen datos del kernel, sysfs y herramientas del sistema.
+- `src/controls.rs` define operaciones explícitas y validadas para dispositivos, redes, aplicaciones, audio y servicios.
+- `src/files.rs` implementa análisis de archivos y copias comprimidas.
+- `src/terminal.rs` gestiona las sesiones PTY de Bash, Zsh y Fish.
+- `web/` contiene la interfaz React y los estilos del prototipo.
+- `tauri.conf.json` define la ventana, la política de contenido y los paquetes instalables.
 
 Licencia [MIT](LICENSE).

@@ -4,7 +4,7 @@
   "theme": "dark",
   "accent": "#8be0b3",
   "refreshSeconds": 5,
-  "widgets": ["cpu", "memory", "disk", "system", "battery", "links", "notes", "tasks"],
+  "widgets": ["cpu", "memory", "gpu", "swap", "disk", "system", "battery", "network", "sensors", "alerts", "actions", "links", "notes", "tasks"],
   "disks": ["/"],
   "links": [
     {"name": "Fedora", "url": "https://fedoraproject.org", "group": "Linux"},
