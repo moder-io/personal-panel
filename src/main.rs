@@ -108,7 +108,7 @@ fn save_profile(
     app: AppHandle,
     state: State<'_, Arc<Desktop>>,
     mut value: Profile,
-) -> Result<(), String> {
+) -> Result<Profile, String> {
     value.validate()?;
     let mut current = state.profile.lock().map_err(error_string)?;
     write_json(&state.file, &value, Some(PROFILE_MAX_BYTES))?;
@@ -118,8 +118,8 @@ fn save_profile(
     {
         eprintln!("System tray: {error}");
     }
-    *current = value;
-    Ok(())
+    *current = value.clone();
+    Ok(value)
 }
 
 #[tauri::command]
@@ -421,6 +421,22 @@ fn main() {
         eprintln!("Run Personal Panel as your desktop user.");
         std::process::exit(1);
     }
+
+    // WebKit's accelerated compositor can crash inside NVIDIA EGL on Wayland.
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
+        || std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland");
+    if wayland && std::path::Path::new("/sys/module/nvidia").exists() {
+        for key in [
+            "WEBKIT_DISABLE_DMABUF_RENDERER",
+            "WEBKIT_DISABLE_COMPOSITING_MODE",
+        ] {
+            if std::env::var_os(key).is_none() {
+                // SAFETY: this runs on the main thread before GTK, WebKit or Tauri starts.
+                unsafe { std::env::set_var(key, "1") };
+            }
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_window(app)

@@ -22,8 +22,20 @@ const groups: {es: string; en: string; pages: Page[]}[] = [
 function Clock({lang}: {lang: Config['language']}) {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden) setClock(new Date()); }, 1000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    function tick() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const now = new Date();
+      setClock(now);
+      timer = setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
+    }
+    document.addEventListener('visibilitychange', tick);
+    tick();
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, []);
   return <div className="calendar">
     <time id="date" dateTime={clock.toISOString()}>{clock.toLocaleDateString(lang, {dateStyle: 'full'})}</time>
@@ -133,11 +145,16 @@ function App() {
     if (!profileRef.current) return;
     const value = {...profileRef.current, ...change};
     profileRef.current = value;
-    if (!change.config) setProfile(value);
+    if (change.config === undefined) {
+      setProfile({...value, config: persisted.current?.config ?? null});
+    }
     pending.current = pending.current.then(async () => {
-      await invoke('save_profile', {value});
-      persisted.current = value;
-      if (profileRef.current === value) setProfile(value);
+      const saved = await invoke<Profile>('save_profile', {value: {...persisted.current, ...change}});
+      persisted.current = saved;
+      if (profileRef.current === value) {
+        profileRef.current = saved;
+        setProfile(saved);
+      }
     }).catch(error => {
       setError(String(error));
       if (profileRef.current === value) {

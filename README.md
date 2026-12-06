@@ -6,7 +6,7 @@ Consulta el [estado de las funcionalidades](FEATURES.md) para ver operaciones di
 
 ## Instalación
 
-La rama de escritorio usa la versión `0.3.0`. La release `0.1.0` corresponde al prototipo anterior, que usaba HTTP local. Los paquetes de escritorio se generan con Tauri para Linux x86-64 y están disponibles después de compilar el proyecto o al publicar una release de escritorio en GitHub.
+Descarga los paquetes de escritorio para Linux x86-64 desde la [última release de GitHub](https://github.com/moder-io/personal-panel/releases/latest). La versión `0.1.0` corresponde al prototipo anterior, que usaba HTTP local.
 
 En Fedora, instala el RPM desde el directorio de descargas:
 
@@ -28,6 +28,8 @@ chmod +x ./personal-panel-linux-x86_64.AppImage
 ```
 
 Ejecuta la aplicación con tu usuario de escritorio.
+
+En sesiones Wayland con el controlador propietario de NVIDIA, Personal Panel desactiva la composición acelerada y el renderizado DMA-BUF de WebKitGTK para evitar cierres en el controlador gráfico. La aplicación respeta los valores de `WEBKIT_DISABLE_COMPOSITING_MODE` y `WEBKIT_DISABLE_DMABUF_RENDERER` que ya estén definidos.
 
 ## Compilar
 
