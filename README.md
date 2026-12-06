@@ -2,11 +2,19 @@
 
 Aplicación de escritorio Linux para consultar el equipo, gestionar tareas del sistema y organizar notas, tareas y accesos rápidos. Usa Rust y Tauri 2 con una interfaz React y TypeScript embebida. Se abre desde el menú de aplicaciones y funciona sin conexión. El programa no inicia un servidor HTTP ni requiere un navegador externo para su interfaz.
 
+[![CI](https://github.com/moder-io/personal-panel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moder-io/personal-panel/actions/workflows/ci.yml)
+
 Consulta el [estado de las funcionalidades](FEATURES.md) para ver operaciones disponibles, requisitos y trabajo pendiente.
 
 ## Instalación
 
 Descarga los paquetes de escritorio para Linux x86-64 desde la [última release de GitHub](https://github.com/moder-io/personal-panel/releases/latest). La versión `0.1.0` corresponde al prototipo anterior, que usaba HTTP local.
+
+Descarga también `SHA256SUMS`. Comprueba todos los paquetes que hayas descargado y revisa que cada uno indique `OK`:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
 
 En Fedora, instala el RPM desde el directorio de descargas:
 
@@ -60,14 +68,22 @@ Puedes seguir utilizando un archivo base `${XDG_CONFIG_HOME:-$HOME/.config}/pers
 
 El panel intenta restaurar el tamaño y estado de la ventana. La restauración de la posición depende del compositor, especialmente en Wayland. La bandeja y las notificaciones dependen del escritorio. Los botones de preferencias de KDE abren módulos de Plasma mediante comandos con destinos fijos.
 
-## Estructura
+## Arquitectura
+
+```mermaid
+flowchart LR
+    W["WebView local · React y TypeScript"] -->|"IPC de Tauri"| R["Panel nativo · Rust"]
+    R --> L["Kernel, sysfs y herramientas del sistema"]
+    R --> T["Terminales locales · PTY"]
+    R --> P["Perfil y configuración locales"]
+```
 
 - `src/config.rs` valida la configuración base y los perfiles.
 - `src/metrics.rs` y `src/linux.rs` leen datos del kernel, sysfs y herramientas del sistema.
 - `src/controls.rs` define operaciones explícitas y validadas para dispositivos, redes, aplicaciones, audio y servicios.
 - `src/files.rs` implementa análisis de archivos y copias comprimidas.
 - `src/terminal.rs` gestiona las sesiones PTY de Bash, Zsh y Fish.
-- `web/` contiene la interfaz React y los estilos del prototipo.
+- [`web/`](web/) contiene la interfaz React, sus estilos y las traducciones.
 - `tauri.conf.json` define la ventana, la política de contenido y los paquetes instalables.
 
 Licencia [MIT](LICENSE).
