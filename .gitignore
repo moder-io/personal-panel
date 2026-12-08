@@ -3,3 +3,8 @@
 /config.local.json
 /node_modules/
 /gen/schemas/
+
+# EVO Repository Intelligence - Local agent files
+/AGENTS.md
+/.agents/
+/.agent-docs/
