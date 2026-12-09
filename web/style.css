@@ -251,3 +251,8 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--field); o
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.startup-issue { display: block; }
+.startup-issue p { margin: 0; }
+.startup-issue p + p { margin-top: 6px; }
+.task-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

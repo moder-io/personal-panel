@@ -4,7 +4,7 @@ import { names } from './i18n';
 import { widgets, type Config, type Language, type Profile, type Theme, type Widget } from './types';
 import type { Run } from './dashboard';
 
-export function Settings({config, profile, update, run}: {config: Config; profile: Profile; update: (value: Partial<Profile>) => void; run: Run}) {
+export function Settings({config, profile, readOnly, update, run}: {config: Config; profile: Profile; readOnly: boolean; update: (value: Partial<Profile>) => void; run: Run}) {
   const [draft, setDraft] = useState(config);
   const [disks, setDisks] = useState(config.disks.join('\n'));
   const [links, setLinks] = useState(() => config.links.map((link, id) => ({...link, id})));
@@ -108,7 +108,7 @@ export function Settings({config, profile, update, run}: {config: Config; profil
         }}>{t('Añadir acceso', 'Add link')}</button>
       </section>
       {validation && <p role="alert">{validation}</p>}
-      <button className="save-button">{t('Guardar ajustes', 'Save settings')}</button>
+      <button className="save-button" disabled={readOnly}>{t('Guardar ajustes', 'Save settings')}</button>
     </form>
     <section className="card settings-desktop">
       <h2>{t('Integración con el escritorio', 'Desktop integration')}</h2>
@@ -118,16 +118,16 @@ export function Settings({config, profile, update, run}: {config: Config; profil
           void run(async () => { await invoke('set_autostart', {enabled}); setAutostart(enabled); });
         }}/> {t('Iniciar al entrar en la sesión', 'Start on sign-in')}</label>
         {autostartError && <p className="detail">{autostartError}</p>}
-        <label><input type="checkbox" checked={!profile.hideTray} onChange={event => update({hideTray: !event.target.checked})}/> {t('Mostrar en la bandeja', 'Show in system tray')}</label>
-        <label><input type="checkbox" checked={profile.notifications} onChange={event => update({notifications: event.target.checked})}/> {t('Activar notificaciones', 'Enable notifications')}</label>
+        <label><input type="checkbox" disabled={readOnly} checked={!profile.hideTray} onChange={event => update({hideTray: !event.target.checked})}/> {t('Mostrar en la bandeja', 'Show in system tray')}</label>
+        <label><input type="checkbox" disabled={readOnly} checked={profile.notifications} onChange={event => update({notifications: event.target.checked})}/> {t('Activar notificaciones', 'Enable notifications')}</label>
       </div>
       <div className="shortcuts">
         <button disabled={!profile.notifications} onClick={() => void run(() => invoke('native_notification', {key: 'test', es}))}>{t('Probar notificación', 'Test notification')}</button>
-        <button onClick={() => void run(async () => {
+        <button disabled={readOnly} onClick={() => void run(async () => {
           const result = await invoke<Profile | null>('transfer_profile', {export: false, es});
           if (result) update(result);
         })}>{t('Importar perfil', 'Import profile')}</button>
-        <button onClick={() => void run(() => invoke('transfer_profile', {export: true, es}))}>{t('Exportar perfil', 'Export profile')}</button>
+        <button disabled={readOnly} onClick={() => void run(() => invoke('transfer_profile', {export: true, es}))}>{t('Exportar perfil', 'Export profile')}</button>
       </div>
     </section>
   </>;

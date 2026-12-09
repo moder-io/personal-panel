@@ -84,6 +84,7 @@ function usePoll<T>(command: string | null, seconds: number, onError: (message: 
 function App() {
   const [base, setBase] = useState<Config>();
   const [profile, setProfile] = useState<Profile>();
+  const [issues, setIssues] = useState<StartupIssues>();
   const [page, setPage] = useState<Page>('dashboard');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -110,6 +111,7 @@ function App() {
     void invoke<Bootstrap>('profile').then(value => {
       setBase(value.config);
       setProfile(value.profile);
+      setIssues(value.issues);
       profileRef.current = value.profile;
       persisted.current = value.profile;
     }).catch(error => setError(String(error)));
@@ -221,7 +223,7 @@ function App() {
     </aside>
     <main>
       <div className="topbar">
-        <label className="theme-control">{es ? 'Tema' : 'Theme'} <select value={config.theme} onChange={event => update({config: {...config, theme: event.target.value as Config['theme']}})}>
+        <label className="theme-control">{es ? 'Tema' : 'Theme'} <select disabled={Boolean(issues?.profile)} value={config.theme} onChange={event => update({config: {...config, theme: event.target.value as Config['theme']}})}>
           <option value="dark">{es ? 'Oscuro' : 'Dark'}</option><option value="light">{es ? 'Claro' : 'Light'}</option>
           <option value="system">{es ? 'Del sistema' : 'System'}</option>
         </select></label>
@@ -233,11 +235,19 @@ function App() {
           <Clock lang={lang}/>
         </>}
       </header>
+      {issues?.config && <div role="alert" className="error-box startup-issue">
+        <p>{es ? 'Se usan los ajustes de fábrica como base. Corrige el archivo y vuelve a abrir Personal Panel.' : 'Factory settings are used as the base. Fix the file and reopen Personal Panel.'}</p>
+        <p className="detail">{issues.config}</p>
+      </div>}
+      {issues?.profile && <div role="alert" className="error-box startup-issue">
+        <p>{es ? 'El perfil está en modo de solo lectura. Repara el JSON o mueve el archivo a una ubicación segura y vuelve a abrir Personal Panel.' : 'The profile is read-only. Repair the JSON or move the file to a safe location and reopen Personal Panel.'}</p>
+        <p className="detail">{issues.profile}</p>
+      </div>}
       {error && <div role="alert" className="error-box"><span>{error}</span><button onClick={() => setError('')}>{es ? 'Cerrar' : 'Dismiss'}</button></div>}
       {page !== 'terminal' && <div key={page} className="page-content">
-        {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} save={update} run={run}/>
+        {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} readOnly={Boolean(issues?.profile)} save={update} run={run}/>
           : page === 'processes' ? <Processes data={processes ?? []} lang={lang} run={run}/>
-          : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} update={update} run={run}/>
+          : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} readOnly={Boolean(issues?.profile)} update={update} run={run}/>
           : page === 'backups' ? <Backup lang={lang} run={run}/>
           : <SystemData section={page} data={page === 'hardware' ? hardware ?? section : section} lang={lang} run={run} refresh={() => {setRevision(value => value + 1);}}/>}
         {page === 'storage' && <FolderAnalysis lang={lang} run={run}/>}

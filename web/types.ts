@@ -19,7 +19,8 @@ export interface Config {
 
 export interface Task { text: string; done: boolean }
 export interface Profile {config: Config | null; notes: string; tasks: Task[]; hideTray: boolean; notifications: boolean}
-export interface Bootstrap {profile: Profile; config: Config}
+export interface StartupIssues {config: string | null; profile: string | null}
+export interface Bootstrap {profile: Profile; config: Config; issues?: StartupIssues}
 export type Signal = 'terminate' | 'pause' | 'resume';
 export interface Process {
   pid: number; parent: number; name: string; state: string; start: number; uid: number;

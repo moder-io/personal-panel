@@ -65,9 +65,16 @@ impl Profile {
     }
 }
 
+#[derive(Serialize)]
+struct StartupIssues {
+    config: Option<String>,
+    profile: Option<String>,
+}
+
 struct Desktop {
     profile: Mutex<Profile>,
     source: Config,
+    issues: StartupIssues,
     file: PathBuf,
     metrics: Metrics,
     processes: Mutex<ProcessSampler>,
@@ -100,7 +107,7 @@ fn write_json(
 #[tauri::command]
 fn profile(state: State<'_, Arc<Desktop>>) -> Result<Value, String> {
     let profile = state.profile.lock().map_err(error_string)?;
-    Ok(json!({"profile": *profile, "config": state.source}))
+    Ok(json!({"profile": *profile, "config": state.source, "issues": state.issues}))
 }
 
 #[tauri::command]
@@ -109,6 +116,9 @@ fn save_profile(
     state: State<'_, Arc<Desktop>>,
     mut value: Profile,
 ) -> Result<Profile, String> {
+    if let Some(error) = &state.issues.profile {
+        return Err(error.clone());
+    }
     value.validate()?;
     let mut current = state.profile.lock().map_err(error_string)?;
     write_json(&state.file, &value, Some(PROFILE_MAX_BYTES))?;
@@ -325,6 +335,9 @@ async fn transfer_profile(
     export: bool,
     es: bool,
 ) -> Result<Option<Profile>, String> {
+    if let Some(error) = &state.issues.profile {
+        return Err(error.clone());
+    }
     let state = Arc::clone(&state);
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = app.dialog().file().add_filter("JSON", &["json"]);
@@ -363,8 +376,26 @@ async fn transfer_profile(
     .map_err(error_string)?
 }
 
+fn load_local_profile(path: &std::path::Path) -> (Profile, Option<String>) {
+    let result = match fs::symlink_metadata(path) {
+        Ok(_) => read_profile(path),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Profile::default()),
+        Err(error) => Err(error.to_string()),
+    };
+    match result {
+        Ok(profile) => (profile, None),
+        Err(error) => (
+            Profile::default(),
+            Some(format!("{}: {error}", path.display())),
+        ),
+    }
+}
+
 fn read_profile(path: &std::path::Path) -> Result<Profile, String> {
     use std::io::Read;
+    if !fs::metadata(path).map_err(error_string)?.is_file() {
+        return Err("The profile must be a regular file".into());
+    }
     let mut data = String::new();
     fs::File::open(path)
         .map_err(error_string)?
@@ -456,13 +487,12 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(|app| {
-            let source = Config::load(None)?;
-            let file = app.path().app_data_dir()?.join("profile.json");
-            let profile = match fs::metadata(&file) {
-                Ok(_) => read_profile(&file).map_err(io::Error::other)?,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Profile::default(),
-                Err(error) => return Err(error.into()),
+            let (source, config_issue) = match Config::load(None) {
+                Ok(config) => (config, None),
+                Err(error) => (Config::parse("{}")?, Some(error.to_string())),
             };
+            let file = app.path().app_data_dir()?.join("profile.json");
+            let (profile, profile_issue) = load_local_profile(&file);
             let hide_tray = profile.hide_tray;
             app.manage(Arc::new(Mutex::new(terminal::Terminals::default())));
             let metrics = Metrics::default();
@@ -470,6 +500,10 @@ fn main() {
             app.manage(Arc::new(Desktop {
                 profile: Mutex::new(profile),
                 source,
+                issues: StartupIssues {
+                    config: config_issue,
+                    profile: profile_issue,
+                },
                 file,
                 metrics,
                 processes: Mutex::default(),
@@ -531,6 +565,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_profile_keeps_invalid_data_and_uses_defaults() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("profile.json");
+        assert!(load_local_profile(&file).1.is_none());
+        let invalid = b"{broken JSON";
+        fs::write(&file, invalid).unwrap();
+
+        let (profile, issue) = load_local_profile(&file);
+        assert!(profile.notes.is_empty());
+        assert!(issue.unwrap().contains(file.to_str().unwrap()));
+        assert_eq!(fs::read(&file).unwrap(), invalid);
+    }
 
     #[test]
     fn oversized_profile_preserves_the_previous_file() {

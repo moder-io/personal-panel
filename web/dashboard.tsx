@@ -8,7 +8,7 @@ export type Run = (action: () => Promise<unknown>) => Promise<void>;
 type Save = (change: Partial<Profile>) => void;
 
 function Gauge({value, label, lang, children}: {value?: number | null; label: string; lang: Language; children?: ReactNode}) {
-  if (value == null) return <p className="detail">{lang === 'es' ? 'Sin datos' : 'Unavailable'}</p>;
+  if (value == null) return <><p className="detail">{lang === 'es' ? 'Sin datos' : 'Unavailable'}</p>{children}</>;
   return <><div className="number">{percent(value, lang)}</div><div className="meter"><progress value={value} max={100} aria-label={label}/><span aria-hidden="true" style={{width: `${Math.min(100, Math.max(0, value))}%`}}/></div>{children}</>;
 }
 
@@ -43,7 +43,7 @@ function duration(seconds: number | null | undefined, lang: Language) {
   }).join(' ');
 }
 
-export function Dashboard({config, profile, data, save, run}: {config: Config; profile: Profile; data: Snapshot; save: Save; run: Run}) {
+export function Dashboard({config, profile, data, readOnly, save, run}: {config: Config; profile: Profile; data: Snapshot; readOnly: boolean; save: Save; run: Run}) {
   const lang = config.language;
   const es = lang === 'es';
   const labels = names(lang);
@@ -90,8 +90,8 @@ export function Dashboard({config, profile, data, save, run}: {config: Config; p
           <div className="shortcuts">{indexes.map(index => <button key={index} onClick={() => void run(() => invoke('open_link', {index}))}>{config.links[index].name}</button>)}</div>
         </div>) : empty(es ? 'Sin accesos configurados' : 'No links configured');
       }
-      case 'notes': return <textarea value={profile.notes} maxLength={65000} aria-label={labels.notes} placeholder={es ? 'Escribe una nota…' : 'Write a note…'} onChange={event => save({notes: event.target.value})}/>;
-      case 'tasks': return <Tasks profile={profile} save={save} lang={lang}/>;
+      case 'notes': return <textarea readOnly={readOnly} value={profile.notes} maxLength={65000} aria-label={labels.notes} placeholder={es ? 'Escribe una nota…' : 'Write a note…'} onChange={event => save({notes: event.target.value})}/>;
+      case 'tasks': return <fieldset className="task-fieldset" disabled={readOnly}><Tasks profile={profile} save={save} lang={lang}/></fieldset>;
     }
   }
   return <div className="grid dashboard-grid">{config.widgets.map((widget, index) => {
