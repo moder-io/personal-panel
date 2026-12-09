@@ -12,25 +12,77 @@ function Gauge({value, label, lang, children}: {value?: number | null; label: st
   return <><div className="number">{percent(value, lang)}</div><div className="meter"><progress value={value} max={100} aria-label={label}/><span aria-hidden="true" style={{width: `${Math.min(100, Math.max(0, value))}%`}}/></div>{children}</>;
 }
 
-function Tasks({profile, save, lang}: {profile: Profile; save: Save; lang: Language}) {
+function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; lang: Language; readOnly: boolean}) {
   const [text, setText] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [edit, setEdit] = useState<{index: number; text: string}>();
   const es = lang === 'es';
+  const t = (spanish: string, english: string) => es ? spanish : english;
+  const full = profile.tasks.length >= 1000;
+  const completed = profile.tasks.filter(task => task.done).length;
+  const search = query.trim().toLocaleLowerCase(lang);
+  const visible = profile.tasks.map((task, index) => ({task, index})).filter(({task}) =>
+    (filter === 'all' || task.done === (filter === 'done')) && task.text.toLocaleLowerCase(lang).includes(search)
+  );
+
   function add(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || full) return;
     save({tasks: [...profile.tasks, {text: text.trim(), done: false}]});
     setText('');
   }
-  return <><form onSubmit={add}>
-    <input type="text" required maxLength={200} aria-label={es ? 'Nueva tarea' : 'New task'} placeholder={es ? 'Nueva tarea' : 'New task'} value={text} onChange={event => setText(event.target.value)} />
-    <button>{es ? 'Añadir' : 'Add'}</button>
-  </form>
-  {profile.tasks.length === 0 && <p className="detail">{es ? 'Sin tareas' : 'No tasks'}</p>}
-  <ul>{profile.tasks.map((task, index) => <li key={index}><label>
-    <input type="checkbox" checked={task.done} onChange={event => save({tasks: profile.tasks.map((value, position) => position === index ? {...value, done: event.target.checked} : value)})}/>
-    <span>{task.text}</span></label>
-    <button aria-label={`${es ? 'Eliminar' : 'Delete'} · ${task.text}`} onClick={() => save({tasks: profile.tasks.filter((_, position) => index !== position)})}>{es ? 'Eliminar' : 'Delete'}</button>
-  </li>)}</ul></>;
+
+  return <>
+    <form className="task-controls" onSubmit={add}>
+      <input type="text" required maxLength={200} disabled={readOnly || full} aria-label={t('Nueva tarea', 'New task')}
+        placeholder={t('Nueva tarea', 'New task')} value={text} onChange={event => setText(event.target.value)} />
+      <button disabled={readOnly || full}>{t('Añadir', 'Add')}</button>
+    </form>
+    {full && <p className="detail">{t('Límite de 1.000 tareas alcanzado.', 'The 1,000-task limit has been reached.')}</p>}
+    {profile.tasks.length > 0 && <>
+      <p className="detail">{t(`${completed} de ${profile.tasks.length} completadas`, `${completed} of ${profile.tasks.length} completed`)}</p>
+      <div className="task-controls">
+        <input type="search" aria-label={t('Buscar tareas', 'Search tasks')} placeholder={t('Buscar tareas', 'Search tasks')}
+          value={query} onChange={event => { setEdit(undefined); setQuery(event.target.value); }}/>
+        <select aria-label={t('Filtrar tareas', 'Filter tasks')} value={filter}
+          onChange={event => { setEdit(undefined); setFilter(event.target.value); }}>
+          <option value="all">{t('Todas', 'All')}</option>
+          <option value="open">{t('Pendientes', 'Pending')}</option>
+          <option value="done">{t('Completadas', 'Completed')}</option>
+        </select>
+      </div>
+    </>}
+    {visible.length === 0 && <p className="detail">{profile.tasks.length
+      ? t('No hay tareas que coincidan.', 'No matching tasks.')
+      : t('Sin tareas', 'No tasks')}</p>}
+    <ul className="task-list">{visible.map(({task, index}) => <li key={index}>
+      {edit?.index === index ? <form className="task-controls task-edit" onSubmit={event => {
+        event.preventDefault();
+        if (!edit.text.trim()) return;
+        save({tasks: profile.tasks.map((value, position) => position === index ? {...value, text: edit.text.trim()} : value)});
+        setEdit(undefined);
+      }}>
+        <input autoFocus type="text" required maxLength={Math.max(200, task.text.length)} aria-label={t('Texto de la tarea', 'Task text')}
+          value={edit.text} onChange={event => setEdit({...edit, text: event.target.value})}/>
+        <button>{t('Guardar', 'Save')}</button>
+        <button type="button" onClick={() => setEdit(undefined)}>{t('Cancelar', 'Cancel')}</button>
+      </form> : <>
+        <label>
+          <input type="checkbox" checked={task.done} disabled={readOnly} onChange={event =>
+            save({tasks: profile.tasks.map((value, position) => position === index ? {...value, done: event.target.checked} : value)})}/>
+          <span>{task.text}</span>
+        </label>
+        <div className="task-actions">
+          <button disabled={readOnly} aria-label={`${t('Editar', 'Edit')} · ${task.text}`} onClick={() => setEdit({index, text: task.text})}>{t('Editar', 'Edit')}</button>
+          <button disabled={readOnly} aria-label={`${t('Eliminar', 'Delete')} · ${task.text}`} onClick={() => {
+            setEdit(undefined);
+            save({tasks: profile.tasks.filter((_, position) => index !== position)});
+          }}>{t('Eliminar', 'Delete')}</button>
+        </div>
+      </>}
+    </li>)}</ul>
+  </>;
 }
 
 function duration(seconds: number | null | undefined, lang: Language) {
@@ -91,7 +143,7 @@ export function Dashboard({config, profile, data, readOnly, save, run}: {config:
         </div>) : empty(es ? 'Sin accesos configurados' : 'No links configured');
       }
       case 'notes': return <textarea readOnly={readOnly} value={profile.notes} maxLength={65000} aria-label={labels.notes} placeholder={es ? 'Escribe una nota…' : 'Write a note…'} onChange={event => save({notes: event.target.value})}/>;
-      case 'tasks': return <fieldset className="task-fieldset" disabled={readOnly}><Tasks profile={profile} save={save} lang={lang}/></fieldset>;
+      case 'tasks': return <Tasks profile={profile} save={save} lang={lang} readOnly={readOnly}/>;
     }
   }
   return <div className="grid dashboard-grid">{config.widgets.map((widget, index) => {

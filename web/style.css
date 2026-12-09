@@ -255,4 +255,8 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--field); o
 .startup-issue { display: block; }
 .startup-issue p { margin: 0; }
 .startup-issue p + p { margin-top: 6px; }
-.task-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.task-controls, .task-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.task-controls input { flex: 1 1 140px; min-width: 0; }
+.task-edit { width: 100%; }
+.task-list li { flex-wrap: wrap; }
+.task-list li label { flex: 1 1 140px; }
