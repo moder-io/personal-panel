@@ -85,6 +85,33 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
   </>;
 }
 
+export interface MetricSample {
+  time: number;
+  cpu?: number | null;
+  memory?: number | null;
+}
+
+function MetricHistory({samples, metric, lang}: {samples: MetricSample[]; metric: 'cpu' | 'memory'; lang: Language}) {
+  const values = samples.flatMap(sample => sample[metric] ?? []);
+  if (!values.length) return null;
+  const es = lang === 'es';
+  const time = new Intl.DateTimeFormat(lang, {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  return <figure className="metric-history">
+    <figcaption className="detail">{es ? 'Historial de la sesión' : 'Session history'}</figcaption>
+    <div className="metric-bars" aria-hidden="true">
+      {samples.map((sample, index) => {
+        const value = sample[metric];
+        return <span key={index} title={`${time.format(sample.time)} · ${value == null ? '—' : percent(value, lang)}`}
+          style={{height: value == null ? 0 : `max(2px, ${Math.min(100, Math.max(0, value))}%)`}}/>;
+      })}
+    </div>
+    <div className="detail metric-range">
+      <span>{time.format(samples[0].time)} – {time.format(samples[samples.length - 1].time)}</span>
+      <span>{es ? 'Pico' : 'Peak'} {percent(Math.max(...values), lang)}</span>
+    </div>
+  </figure>;
+}
+
 function duration(seconds: number | null | undefined, lang: Language) {
   if (seconds == null) return '—';
   const units = [[86400, 'day'], [3600, 'hour'], [60, 'minute']] as const;
@@ -95,7 +122,7 @@ function duration(seconds: number | null | undefined, lang: Language) {
   }).join(' ');
 }
 
-export function Dashboard({config, profile, data, readOnly, save, run}: {config: Config; profile: Profile; data: Snapshot; readOnly: boolean; save: Save; run: Run}) {
+export function Dashboard({config, profile, data, history, readOnly, save, run}: {config: Config; profile: Profile; data: Snapshot; history: MetricSample[]; readOnly: boolean; save: Save; run: Run}) {
   const lang = config.language;
   const es = lang === 'es';
   const labels = names(lang);
@@ -105,8 +132,14 @@ export function Dashboard({config, profile, data, readOnly, save, run}: {config:
   </Gauge>;
   function body(widget: Widget): ReactNode {
     switch (widget) {
-      case 'cpu': return <Gauge value={data.cpu} label={labels.cpu} lang={lang}/>;
-      case 'memory': return resource(data.memory, labels.memory);
+      case 'cpu': return <>
+        <Gauge value={data.cpu} label={labels.cpu} lang={lang}/>
+        <MetricHistory samples={history} metric="cpu" lang={lang}/>
+      </>;
+      case 'memory': return <>
+        {resource(data.memory, labels.memory)}
+        <MetricHistory samples={history} metric="memory" lang={lang}/>
+      </>;
       case 'swap': return resource(data.swap, labels.swap);
       case 'gpu': return data.gpu?.length ? data.gpu.map(gpu => <div key={gpu.card}><h3>{gpu.card} · {gpu.driver ?? gpu.vendor ?? '—'}</h3>
         <Gauge value={gpu.percent} label={gpu.card} lang={lang}>{gpu.memoryTotal != null && <p className="detail">{bytes(gpu.memoryUsed, lang)} / {bytes(gpu.memoryTotal, lang)}</p>}</Gauge></div>) : empty();

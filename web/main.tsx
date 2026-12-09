@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { Command, Menu, X } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Dashboard, type Run } from './dashboard';
+import { Dashboard, type MetricSample, type Run } from './dashboard';
 import { icons } from './icons';
 import { names } from './i18n';
 import { Settings } from './settings';
@@ -45,7 +45,7 @@ function Clock({lang}: {lang: Config['language']}) {
 
 const Terminal = lazy(() => import('./terminal').then(module => ({default: module.Terminal})));
 
-function usePoll<T>(command: string | null, seconds: number, onError: (message: string) => void, refresh = 0) {
+function usePoll<T>(command: string | null, seconds: number, onError: (message: string) => void, revision = 0, onSample?: (value: T) => void) {
   const [data, setData] = useState<T>();
   useEffect(() => {
     if (!command) return;
@@ -58,7 +58,10 @@ function usePoll<T>(command: string | null, seconds: number, onError: (message: 
       busy = true;
       try {
         const value = await invoke<T | null>(command);
-        if (active && value !== null) setData(value);
+        if (active && value !== null) {
+          setData(value);
+          onSample?.(value);
+        }
       } catch (error) {
         if (active) onError(String(error));
       } finally {
@@ -77,7 +80,7 @@ function usePoll<T>(command: string | null, seconds: number, onError: (message: 
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [command, seconds, onError, refresh]);
+  }, [command, seconds, onError, revision, onSample]);
   return data;
 }
 
@@ -102,7 +105,14 @@ function App() {
   const es = lang === 'es';
   const labels = names(lang);
   const interval = config?.refreshSeconds ?? 5;
-  const dashboard = usePoll<Snapshot>(config && page === 'dashboard' ? 'dashboard' : null, interval, setError);
+  const [history, setHistory] = useState<MetricSample[]>([]);
+  const recordMetrics = useCallback((snapshot: Snapshot) => {
+    const sample = {time: Date.now(), cpu: snapshot.cpu, memory: snapshot.memory?.percent};
+    setHistory(current => [...current.slice(-29), sample]);
+  }, []);
+  const dashboard = usePoll<Snapshot>(
+    config && page === 'dashboard' ? 'dashboard' : null, interval, setError, 0, recordMetrics
+  );
   const hardware = usePoll<SystemDataValue>(config && page === 'hardware' ? 'hardware' : null, Math.max(2, interval), setError, revision);
   const processes = usePoll<Process[]>(config && page === 'processes' ? 'processes' : null, Math.max(2, interval), setError);
   const seenAlerts = useRef(new Set<string>());
@@ -245,7 +255,7 @@ function App() {
       </div>}
       {error && <div role="alert" className="error-box"><span>{error}</span><button onClick={() => setError('')}>{es ? 'Cerrar' : 'Dismiss'}</button></div>}
       {page !== 'terminal' && <div key={page} className="page-content">
-        {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} readOnly={Boolean(issues?.profile)} save={update} run={run}/>
+        {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} history={history} readOnly={Boolean(issues?.profile)} save={update} run={run}/>
           : page === 'processes' ? <Processes data={processes ?? []} lang={lang} run={run}/>
           : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} readOnly={Boolean(issues?.profile)} update={update} run={run}/>
           : page === 'backups' ? <Backup lang={lang} run={run}/>

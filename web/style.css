@@ -260,3 +260,8 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--field); o
 .task-edit { width: 100%; }
 .task-list li { flex-wrap: wrap; }
 .task-list li label { flex: 1 1 140px; }
+
+.metric-history { margin: 14px 0 0; }
+.metric-bars { display: flex; align-items: end; gap: 2px; height: 42px; margin-block: 4px; border-bottom: 1px solid var(--line); }
+.metric-bars span { flex: 1 1 0; max-width: 14px; border-radius: 2px 2px 0 0; background: var(--accent-ink); }
+.metric-range { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-variant-numeric: tabular-nums; }
