@@ -7,7 +7,7 @@ import { icons } from './icons';
 import { names } from './i18n';
 import { Settings } from './settings';
 import { Processes, SystemData, type SystemDataValue } from './system';
-import type { Bootstrap, Config, Page, Process, Profile, Snapshot } from './types';
+import type { Bootstrap, Config, Page, Process, Profile, Snapshot, StartupIssues } from './types';
 import { Backup, FolderAnalysis } from './files';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/dm-sans';

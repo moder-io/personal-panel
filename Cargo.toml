@@ -1,6 +1,6 @@
 [package]
 name = "personal-panel"
-version = "0.3.1"
+version = "1.0.0"
 edition = "2024"
 description = "Local Linux desktop system and personal dashboard"
 license = "MIT"

@@ -5,7 +5,7 @@ Las operaciones sensibles piden confirmación. Cuando systemd, UDisks2 u otro se
 | Área | Disponible | Pendiente o condicionado |
 | --- | --- | --- |
 | Escritorio | Ventana Tauri con marco del sistema, icono, lanzador de paquete, bandeja, instancia única, autoinicio, notificaciones y restauración de tamaño | La posición depende del compositor. La bandeja necesita soporte del escritorio |
-| Dashboard | CPU, RAM, swap, discos, batería, GPU si el controlador expone uso, sensores, medidor de tráfico, escritorio y kernel, alertas de memoria y batería, acciones vía logind, tarjetas editables | Métricas GPU ampliadas por proveedor, alertas de otros subsistemas y consumo de batería |
+| Dashboard | CPU y RAM con historial de la sesión, swap, discos, batería, GPU si el controlador expone uso, sensores, medidor de tráfico, escritorio y kernel, alertas de memoria y batería, acciones vía logind, tarjetas editables, notas y tareas con edición, búsqueda y filtros | Métricas GPU ampliadas por proveedor, alertas de otros subsistemas y consumo de batería |
 | Hardware | Inventario DMI, CPU por núcleo, frecuencia, utilización, gobernadores visibles, GPU/PCI/USB, controlador de dispositivos PCI, temperaturas, ventiladores y voltajes vía hwmon | Módulos físicos de RAM, control y calibración de ventiladores |
 | Procesos | Listado, búsqueda, filtros, orden, árbol, PID/UID, RAM, CPU, I/O, afinidad y prioridad visibles, SIGTERM/SIGSTOP/SIGCONT para procesos propios | Cambio de prioridad y afinidad, tráfico por proceso |
 | Almacenamiento | Inventario con lsblk, uso por volumen, tasas de I/O, montar y desmontar mediante UDisks2, abrir puntos de montaje y análisis de carpetas, archivos grandes y duplicados, SMART y temperatura ATA mediante UDisks2 si hay datos | SMART NVMe y expulsión de dispositivos |
@@ -22,7 +22,7 @@ Las operaciones sensibles piden confirmación. Cuando systemd, UDisks2 u otro se
 | Diagnóstico | Errores recientes de systemd/kernel, servicios fallidos y exportación JSON por diálogo nativo | Diagnóstico guiado por subsistema y propuestas de reparación |
 | Terminal | PTY real, pestañas, Bash/Zsh/Fish si están instalados, historial del shell, fuente, colores y portapapeles | Preferencias de terminal persistentes |
 | Copias | Copia manual de un archivo o carpeta a TAR.GZ confirmado, sin sobrescribir destinos | Programación, Timeshift, restauración asistida y catálogo de copias |
-| Ajustes | Español/inglés, temas, acento, frecuencia, tarjetas visibles y orden, perfil local, exportación/importación, autoinicio, bandeja y notificaciones | Visibilidad de módulos de navegación e historial de actividad |
+| Ajustes | Español/inglés, temas, acento, frecuencia, tarjetas visibles y orden, perfil local, exportación/importación, modo de solo lectura ante errores del perfil, autoinicio, bandeja y notificaciones | Visibilidad de módulos de navegación e historial de actividad |
 
 El escáner usa tamaño lógico, omite enlaces simbólicos y otros dispositivos, cuenta una sola vez archivos con enlaces duros y compara por SHA-256 los candidatos de 64 KiB o más. Se limita a 100 000 entradas y a 512 MiB de lectura para hashes. Las copias manuales no cruzan a otros sistemas de archivos.
 
