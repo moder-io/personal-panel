@@ -51,4 +51,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum ./*.deb ./*.rpm ./*.AppImage > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" ./*.deb ./*.rpm ./*.AppImage SHA256SUMS --verify-tag --generate-notes
+          gh release create "$GITHUB_REF_NAME" ./*.deb ./*.rpm ./*.AppImage SHA256SUMS --verify-tag --generate-notes --draft
