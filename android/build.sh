@@ -6,12 +6,11 @@ tools="$sdk/build-tools/35.0.0"
 api="$sdk/platforms/android-35/android.jar"
 mkdir -p target
 out=$(mktemp -d target/android.XXXXXXXX)
-mkdir -p "$out"/{classes,res/drawable-nodpi}
-cp icons/256x256.png "$out/res/drawable-nodpi/icon.png"
+mkdir -p "$out/classes"
 version=$(node -p "require('./package.json').version")
 IFS=. read -r major minor patch <<< "$version"
 code=$((major*1000000+minor*1000+patch))
-"$tools/aapt2" compile --dir "$out/res" -o "$out/resources.zip"
+"$tools/aapt2" compile --dir android/res -o "$out/resources.zip"
 "$tools/aapt2" link -I "$api" --manifest android/AndroidManifest.xml \
   --version-code "$code" --version-name "$version" -o "$out/panel.apk" "$out/resources.zip"
 java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
