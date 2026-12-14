@@ -62,6 +62,29 @@ final class Metrics {
         return total == 0 ? t("Sin swap", "No swap") : usage(total*1024, free*1024);
     }
 
+    private final Deque<Integer> cpuSamples = new ArrayDeque<>();
+    private long previousTime, previousCpu;
+    private String cpu() {
+        long now = SystemClock.uptimeMillis(), cpu = android.os.Process.getElapsedCpuTime();
+        int cores = Runtime.getRuntime().availableProcessors();
+        String result = cores + t(" núcleos disponibles", " available cores");
+        if (previousTime > 0 && now > previousTime) {
+            double load = 100. * (cpu-previousCpu)/(now-previousTime)/cores;
+            result += String.format("  ·  %.1f%%\n", load) + history(cpuSamples, (int)load);
+        }
+        previousTime = now;
+        previousCpu = cpu;
+        return result;
+    }
+
+    private String gpu() {
+        String version = app.getSystemService(ActivityManager.class)
+            .getDeviceConfigurationInfo().getGlEsVersion();
+        String model = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
+        return "SoC / HW  ·  " + model + "\nOpenGL ES " + version
+            + "\n" + t("Uso y VRAM", "Load and VRAM") + "  ·  " + missing;
+    }
+
     Map<String,String> read() {
         Map<String,String> rows = new LinkedHashMap<>();
         pressure = false;
@@ -71,6 +94,8 @@ final class Metrics {
             StatFs fs = new StatFs(app.getFilesDir().getPath());
             return usage(fs.getTotalBytes(), fs.getAvailableBytes());
         });
+        card(rows, t("CPU de la app", "App CPU"), this::cpu);
+        card(rows, "GPU", this::gpu);
         card(rows, t("Sistema", "System"), () -> Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE);
         return rows;
     }
