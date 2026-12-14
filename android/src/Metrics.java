@@ -11,7 +11,11 @@ final class Metrics implements SensorEventListener {
     private final Panel app;
     private final String missing;
 
-    Metrics(Panel app) {
+    private final Options options;
+    private final Map<Tile,float[]> graphs = new EnumMap<>(Tile.class);
+
+    Metrics(Panel app, Options options) {
+        this.options = options;
         this.app = app;
         manager = app.getSystemService(SensorManager.class);
         for (int type : new int[]{Sensor.TYPE_LIGHT, Sensor.TYPE_AMBIENT_TEMPERATURE,
@@ -22,9 +26,9 @@ final class Metrics implements SensorEventListener {
         missing = t("No disponible", "Unavailable");
     }
 
-    private String t(String es, String en) { return app.t(es, en); }
+    private String t(String es, String en) { return options.spanish ? es : en; }
 
-    private void card(Map<String,String> rows, String title, Supplier<String> read) {
+    private void card(Map<Tile,String> rows, Tile title, Supplier<String> read) {
         try {
             rows.put(title, read.get());
         } catch (RuntimeException e) {
@@ -35,12 +39,13 @@ final class Metrics implements SensorEventListener {
     private final Deque<Integer> ram = new ArrayDeque<>();
     private boolean pressure;
 
-    private String history(Deque<Integer> samples, int percent) {
+    private void history(Tile tile, Deque<Integer> samples, int percent) {
         if (samples.size() == 30) samples.removeFirst();
-        samples.addLast(percent);
-        StringBuilder graph = new StringBuilder();
-        for (int n : samples) graph.append("▁▂▃▄▅▆▇█".charAt(Math.min(7, n * 8 / 100)));
-        return graph.toString();
+        samples.addLast(Math.min(100, Math.max(0, percent)));
+        float[] data = new float[samples.size()];
+        int i = 0;
+        for (int n : samples) data[i++] = n;
+        graphs.put(tile, data);
     }
 
     private String usage(long total, long free) {
@@ -53,8 +58,9 @@ final class Metrics implements SensorEventListener {
         ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
         app.getSystemService(ActivityManager.class).getMemoryInfo(info);
         int percent = (int)(100 * (info.totalMem-info.availMem)/info.totalMem);
-        pressure = percent >= 90;
-        return usage(info.totalMem, info.availMem) + "\n" + history(ram, percent);
+        pressure = percent >= options.number("ram", 90);
+        history(Tile.RAM, ram, percent);
+        return usage(info.totalMem, info.availMem);
     }
 
     private String swap() {
@@ -77,7 +83,8 @@ final class Metrics implements SensorEventListener {
         String result = cores + t(" núcleos disponibles", " available cores");
         if (previousTime > 0 && now > previousTime) {
             double load = 100. * (cpu-previousCpu)/(now-previousTime)/cores;
-            result += String.format("  ·  %.1f%%\n", load) + history(cpuSamples, (int)load);
+            result += String.format("  ·  %.1f%%", load);
+            history(Tile.CPU, cpuSamples, (int)load);
         }
         previousTime = now;
         previousCpu = cpu;
@@ -106,6 +113,8 @@ final class Metrics implements SensorEventListener {
     private long rx, tx, last;
     private String rate(long count, long old, long ms) {
         if (ms <= 0 || count < 0 || old < 0 || count < old) return missing;
+        if (options.enabled("bits", false))
+            return String.format("%.2f Mb/s", (count-old)*.008/ms);
         return String.format("%.1f KiB/s", (count-old)*1000.0/ms/1024);
     }
 
@@ -154,10 +163,11 @@ final class Metrics implements SensorEventListener {
         int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         if (scale <= 0 || level < 0) return missing;
         int percent = 100 * level / scale;
+        graphs.put(Tile.BATTERY, new float[]{percent});
         String status;
         switch (b.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
             case BatteryManager.BATTERY_STATUS_DISCHARGING:
-                low = percent <= 15;
+                low = percent <= options.number("battery", 15);
                 status = t("Descargando", "Discharging"); break;
             case BatteryManager.BATTERY_STATUS_CHARGING: status = t("Cargando", "Charging"); break;
             case BatteryManager.BATTERY_STATUS_FULL: status = t("Completa", "Full"); break;
@@ -174,28 +184,43 @@ final class Metrics implements SensorEventListener {
         return active.isEmpty() ? t("Sin alertas", "No alerts") : String.join(" · ", active);
     }
 
-    Map<String,String> read() {
-        Map<String,String> rows = new LinkedHashMap<>();
+    static final class Sample {
+        final Map<Tile,String> rows = new EnumMap<>(Tile.class);
+        final Map<Tile,float[]> levels = new EnumMap<>(Tile.class);
+    }
+
+    Sample read() {
+        Sample sample = new Sample();
+        Map<Tile,String> rows = sample.rows;
+        graphs.clear();
         pressure = false;
-        card(rows, "RAM", this::memory);
-        card(rows, "Swap", this::swap);
-        card(rows, t("Almacenamiento interno", "Internal storage"), () -> {
+        card(rows, Tile.RAM, this::memory);
+        card(rows, Tile.SWAP, this::swap);
+        card(rows, Tile.STORAGE, () -> {
             StatFs fs = new StatFs(app.getFilesDir().getPath());
+            if (fs.getTotalBytes() > 0) graphs.put(Tile.STORAGE, new float[]{
+                100f * (1 - (float)fs.getAvailableBytes()/fs.getTotalBytes())});
             return usage(fs.getTotalBytes(), fs.getAvailableBytes());
         });
-        card(rows, t("CPU de la app", "App CPU"), this::cpu);
-        card(rows, "GPU", this::gpu);
-        card(rows, t("Red del dispositivo", "Device network"), this::network);
+        card(rows, Tile.CPU, this::cpu);
+        card(rows, Tile.GPU, this::gpu);
+        card(rows, Tile.NETWORK, this::network);
         low = false;
         temperature = null;
-        card(rows, t("Batería", "Battery"), this::battery);
-        card(rows, t("Sensores", "Sensors"), () -> {
+        card(rows, Tile.BATTERY, this::battery);
+        card(rows, Tile.SENSORS, () -> {
             List<String> readings = new ArrayList<>(sensors.values());
             if (temperature != null) readings.add(temperature);
             return readings.isEmpty() ? missing : String.join("\n", readings);
         });
-        card(rows, t("Alertas", "Alerts"), this::alerts);
-        card(rows, t("Sistema", "System"), this::system);
-        return rows;
+        card(rows, Tile.ALERTS, this::alerts);
+        card(rows, Tile.SYSTEM, this::system);
+        card(rows, Tile.DISPLAY, () -> {
+            android.util.DisplayMetrics display = app.getResources().getDisplayMetrics();
+            return display.widthPixels + " × " + display.heightPixels + " px  ·  "
+                + display.densityDpi + " dpi";
+        });
+        sample.levels.putAll(graphs);
+        return sample;
     }
 }
