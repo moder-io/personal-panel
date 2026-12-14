@@ -1,4 +1,6 @@
 # Estado de las funcionalidades
+La [edición Android](README.md#android) tiene su propio alcance de monitorización. Este inventario describe Linux.
+
 
 Las operaciones sensibles piden confirmación. Cuando systemd, UDisks2 u otro servicio requiere autorización, se usa su política del sistema. El resultado depende del servicio, del hardware y de la sesión. Las consultas fallidas o las dependencias ausentes se indican en la interfaz.
 

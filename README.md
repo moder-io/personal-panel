@@ -1,5 +1,24 @@
 # Personal Panel
 
+## Android
+
+Descarga `personal-panel-android.apk` desde [Releases](https://github.com/moder-io/personal-panel/releases/latest) y ábrela en Android 8 o posterior. El panel nativo usa el idioma del sistema (español o inglés), no solicita permisos y actualiza cada dos segundos mientras está visible.
+
+- RAM y CPU con 30 muestras. La RAM refleja todo el dispositivo. La CPU indica el porcentaje de la capacidad de los núcleos disponibles que consume Personal Panel.
+- Swap si se puede leer, almacenamiento de datos interno, tráfico total de subida y bajada por segundo, batería y sensores ambientales disponibles.
+- Renderizador, OpenGL ES, hardware, Android, arquitectura, kernel, parche y tiempo encendido. El uso global de CPU, la carga de GPU y la VRAM quedan fuera del alcance de esta edición.
+- Alertas con RAM al 90 % o más y batería en descarga al 15 % o menos. La primera lectura de velocidad requiere dos muestras.
+
+La edición móvil cubre la monitorización local. La administración Linux, la terminal, las notas y las tareas pertenecen a la edición de escritorio.
+
+### Compilar la APK
+
+Usa JDK 17 o posterior, Node, zip y Android SDK con `platforms;android-35` y `build-tools;35.0.0`. Define `ANDROID_HOME` y ejecuta `android/build.sh`. El resultado es `target/personal-panel-unsigned.apk`. Para firmar, indica un almacén externo de una sola clave en `PANEL_KEYSTORE` y proporciona `PANEL_PASSWORD` mediante el entorno. El script verifica la firma de `target/personal-panel-android.apk`. Conserva la misma clave para futuras actualizaciones.
+
+Al publicar, espera al borrador generado por el workflow del tag. Verifica los tres paquetes Linux y sus sumas, añade la APK firmada del mismo commit, sustituye SHA256SUMS con las cuatro sumas y verifica las descargas antes de hacer pública la versión.
+
+## Linux
+
 Aplicación de escritorio Linux para consultar el equipo, gestionar tareas del sistema y organizar notas, tareas y accesos rápidos. Usa Rust y Tauri 2 con una interfaz React y TypeScript embebida. Se abre desde el menú de aplicaciones y funciona sin conexión. El programa no inicia un servidor HTTP ni requiere un navegador externo para su interfaz.
 
 [![CI](https://github.com/moder-io/personal-panel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moder-io/personal-panel/actions/workflows/ci.yml)
