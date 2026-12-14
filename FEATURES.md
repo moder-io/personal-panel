@@ -1,6 +1,26 @@
 # Estado de las funcionalidades
-La [edición Android](README.md#android) tiene su propio alcance de monitorización. Este inventario describe Linux.
 
+## Android 1.2
+
+La [guía de instalación y uso](README.md#android) explica cómo actualizar desde 1.1. El panel usa servicios locales de Android y no necesita permisos adicionales.
+
+| Sección | Funciones y alcance |
+| --- | --- |
+| Resumen | Selección y orden de las once tarjetas. Toca una para abrir su sección. El botón Atrás vuelve al resumen. |
+| Recursos | RAM del teléfono, CPU consumida por la app, partición interna de datos, swap si se puede consultar y tráfico total del dispositivo. CPU y RAM conservan hasta 30 muestras por sesión. |
+| Energía | Nivel y estado de carga, alertas en pantalla, temperatura de batería, luz, presión, humedad y temperatura ambiente cuando el dispositivo las facilita. |
+| Equipo | Android, arquitectura, kernel, tiempo encendido, parche de seguridad, renderizador, OpenGL ES, dimensiones disponibles para la app y densidad lógica. |
+| Ajustes | Aspecto, idioma, unidades, frecuencia, límites de alerta, sección inicial y tarjetas del resumen. Las preferencias se guardan en el dispositivo. |
+
+### Cómo interpretar los datos
+
+- El porcentaje de CPU expresa el tiempo consumido por Personal Panel respecto a la capacidad de los núcleos disponibles. Android puede restringir las lecturas globales. La edición móvil no ofrece consumo global de CPU, ocupación de GPU ni VRAM.
+- La primera velocidad de red y el primer porcentaje de CPU necesitan dos lecturas. El tráfico suma las interfaces del dispositivo. La unidad predeterminada es KiB/s. Puedes cambiarla a Mb/s.
+- Las barras de RAM y CPU representan porcentajes de 0 a 100 por muestra. Las barras de batería y almacenamiento reflejan el nivel actual. Los gráficos se pueden ocultar.
+- Por defecto, la tarjeta Alertas avisa si la RAM alcanza el 90 % o si la batería baja al 15 % durante la descarga. Las alertas se muestran dentro de la aplicación.
+- Pausar conserva la última lectura visible. Reanudar comienza una sesión nueva. Entrar en Ajustes o salir de la aplicación también detiene el muestreo. Las preferencias persisten y los históricos son temporales.
+
+## Linux
 
 Las operaciones sensibles piden confirmación. Cuando systemd, UDisks2 u otro servicio requiere autorización, se usa su política del sistema. El resultado depende del servicio, del hardware y de la sesión. Las consultas fallidas o las dependencias ausentes se indican en la interfaz.
 
