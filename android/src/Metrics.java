@@ -84,11 +84,22 @@ final class Metrics implements SensorEventListener {
         return result;
     }
 
+    private String system() {
+        long minutes = SystemClock.elapsedRealtime() / 60000;
+        return Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE
+            + "  ·  API " + Build.VERSION.SDK_INT
+            + "\n" + Build.SUPPORTED_ABIS[0] + "  ·  Linux " + System.getProperty("os.version")
+            + "\n" + t("Encendido", "Uptime") + String.format("  %d h %02d min", minutes/60, minutes%60)
+            + "\n" + t("Parche de seguridad", "Security patch") + "  " + Build.VERSION.SECURITY_PATCH;
+    }
+
+    private String renderer;
     private String gpu() {
+        if (renderer == null) renderer = Graphics.renderer();
         String version = app.getSystemService(ActivityManager.class)
             .getDeviceConfigurationInfo().getGlEsVersion();
         String model = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
-        return "SoC / HW  ·  " + model + "\nOpenGL ES " + version
+        return renderer + "SoC / HW  ·  " + model + "\nOpenGL ES " + version
             + "\n" + t("Uso y VRAM", "Load and VRAM") + "  ·  " + missing;
     }
 
@@ -117,6 +128,10 @@ final class Metrics implements SensorEventListener {
 
     public void onSensorChanged(SensorEvent event) {
         int type = event.sensor.getType();
+        if (!Float.isFinite(event.values[0]) || Math.abs(event.values[0]) > (type == Sensor.TYPE_PRESSURE ? 1500f : event.sensor.getMaximumRange())) {
+            sensors.remove(type);
+            return;
+        }
         String unit;
         switch (type) {
             case Sensor.TYPE_LIGHT: unit = "lx"; break;
@@ -180,7 +195,7 @@ final class Metrics implements SensorEventListener {
             return readings.isEmpty() ? missing : String.join("\n", readings);
         });
         card(rows, t("Alertas", "Alerts"), this::alerts);
-        card(rows, t("Sistema", "System"), () -> Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE);
+        card(rows, t("Sistema", "System"), this::system);
         return rows;
     }
 }
