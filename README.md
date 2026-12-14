@@ -1,19 +1,32 @@
 # Personal Panel
 
+Monitoriza tu dispositivo con el panel nativo de [Android](#android) o utiliza la aplicación de [Linux](#linux) para consultar el sistema, administrarlo y organizar notas y tareas. Ambas ediciones funcionan localmente. Consulta el [inventario de funciones](FEATURES.md) para conocer las diferencias.
+
 ## Android
 
-Descarga `personal-panel-android.apk` desde [Releases](https://github.com/moder-io/personal-panel/releases/latest) y ábrela en Android 8 o posterior. El panel nativo usa el idioma del sistema (español o inglés), no solicita permisos y actualiza cada dos segundos mientras está visible.
+[Descargar la APK firmada](https://github.com/moder-io/personal-panel/releases/latest/download/personal-panel-android.apk) · [Versiones y sumas SHA-256](https://github.com/moder-io/personal-panel/releases)
 
-- RAM y CPU con 30 muestras. La RAM refleja todo el dispositivo. La CPU indica el porcentaje de la capacidad de los núcleos disponibles que consume Personal Panel.
-- Swap si se puede leer, almacenamiento de datos interno, tráfico total de subida y bajada por segundo, batería y sensores ambientales disponibles.
-- Renderizador, OpenGL ES, hardware, Android, arquitectura, kernel, parche y tiempo encendido. El uso global de CPU, la carga de GPU y la VRAM quedan fuera del alcance de esta edición.
-- Alertas con RAM al 90 % o más y batería en descarga al 15 % o menos. La primera lectura de velocidad requiere dos muestras.
+Abre la APK en Android 8 o posterior. Si tienes la versión 1.1.0, instálala encima para actualizar. La aplicación no solicita permisos adicionales. Desde 1.2.0 el icono adaptativo cubre el fondo del lanzador y admite el modo temático en lanzadores compatibles con Android 13 o posterior.
 
-La edición móvil cubre la monitorización local. La administración Linux, la terminal, las notas y las tareas pertenecen a la edición de escritorio.
+### Personalizar el panel
+
+<img src="docs/android/resumen.png" alt="Resumen con tema oscuro y gráficos de recursos" width="260"> <img src="docs/android/ajustes.png" alt="Ajustes de apariencia y mediciones" width="260">
+
+1. Abre **Ajustes** en la barra inferior. En **Apariencia**, selecciona el tema del sistema, claro u oscuro. Elige menta, violeta, azul o coral, cambia el idioma y activa la vista compacta o los gráficos.
+2. En **Mediciones**, elige una actualización cada 1, 2, 5, 10 o 30 segundos. Cambia las unidades de red y los umbrales de RAM alta y batería baja. Los valores iniciales son 2 segundos, KiB/s, 90 % y 15 %.
+3. En **Pantalla de inicio**, elige Resumen, Recursos, Energía o Equipo. La selección se aplicará en el siguiente inicio de la app.
+4. En **Tarjetas del resumen**, marca las métricas que quieras consultar y usa las flechas para cambiar su orden. Las tarjetas ocultas siguen disponibles en su sección. Si desmarcas todas, el resumen mostrará un acceso a los ajustes.
+5. Toca una tarjeta del resumen para abrir su sección. Usa **Pausar** para examinar una lectura y **Reanudar** para volver a medir.
+
+Los cambios se guardan automáticamente en el móvil. **Restablecer ajustes** pide confirmación y recupera las preferencias iniciales. La edición móvil dispone de [métricas locales y gráficos](FEATURES.md#android-12). Las funciones de administración, terminal, notas y tareas son exclusivas de Linux.
 
 ### Compilar la APK
 
 Usa JDK 17 o posterior, Node, zip y Android SDK con `platforms;android-35` y `build-tools;35.0.0`. Define `ANDROID_HOME` y ejecuta `android/build.sh`. El resultado es `target/personal-panel-unsigned.apk`. Para firmar, indica un almacén externo de una sola clave en `PANEL_KEYSTORE` y proporciona `PANEL_PASSWORD` mediante el entorno. El script verifica la firma de `target/personal-panel-android.apk`. Conserva la misma clave para futuras actualizaciones.
+
+El código Java se encuentra en `android/src`. El manifiesto declara la actividad de inicio y los recursos adaptativos están en `android/res`. La compilación obtiene la versión de `package.json`. CI comprueba la APK sin acceder a la firma.
+
+Para probar una actualización, instala la APK firmada en un emulador aislado con `adb install -r target/personal-panel-android.apk`. Comprueba el icono en el cajón de aplicaciones, las cinco secciones, los dos idiomas, la pausa y la persistencia tras cerrar y volver a abrir. Prueba también el restablecimiento con datos ficticios.
 
 Al publicar, espera al borrador generado por el workflow del tag. Verifica los tres paquetes Linux y sus sumas, añade la APK firmada del mismo commit, sustituye SHA256SUMS con las cuatro sumas y verifica las descargas antes de hacer pública la versión.
 
@@ -25,7 +38,7 @@ Aplicación de escritorio Linux para consultar el equipo, gestionar tareas del s
 
 Consulta el [estado de las funcionalidades](FEATURES.md) para ver operaciones disponibles, requisitos y trabajo pendiente.
 
-## Instalación
+### Instalación
 
 Descarga los paquetes de escritorio para Linux x86-64 desde la [última release de GitHub](https://github.com/moder-io/personal-panel/releases/latest). La versión `0.1.0` corresponde al prototipo anterior, que usaba HTTP local.
 
@@ -58,7 +71,7 @@ Ejecuta la aplicación con tu usuario de escritorio.
 
 En sesiones Wayland con el controlador propietario de NVIDIA, Personal Panel desactiva la composición acelerada y el renderizado DMA-BUF de WebKitGTK para evitar cierres en el controlador gráfico. La aplicación respeta los valores de `WEBKIT_DISABLE_COMPOSITING_MODE` y `WEBKIT_DISABLE_DMABUF_RENDERER` que ya estén definidos.
 
-## Compilar
+### Compilar
 
 Requiere Rust estable, Node 22 y las [dependencias de Tauri 2 para Linux](https://v2.tauri.app/start/prerequisites/#linux). En Fedora:
 
@@ -79,7 +92,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-## Perfil y configuración
+### Perfil y configuración
 
 Los ajustes permiten elegir idioma, tema, color, frecuencia de muestreo y tarjetas visibles, así como ordenar las tarjetas. El perfil guarda notas, tareas y preferencias bajo el directorio de datos de usuario de Tauri. La exportación JSON incluye las notas y tareas. El inicio automático es una preferencia del escritorio y debe habilitarse en cada equipo.
 
@@ -87,7 +100,7 @@ Puedes seguir utilizando un archivo base `${XDG_CONFIG_HOME:-$HOME/.config}/pers
 
 El panel intenta restaurar el tamaño y estado de la ventana. La restauración de la posición depende del compositor, especialmente en Wayland. La bandeja y las notificaciones dependen del escritorio. Los botones de preferencias de KDE abren módulos de Plasma mediante comandos con destinos fijos.
 
-## Arquitectura
+### Arquitectura
 
 ```mermaid
 flowchart LR
