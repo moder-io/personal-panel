@@ -1,17 +1,24 @@
 package io.moder.personalpanel;
 
 import android.app.*;
+import android.hardware.*;
 import android.content.*;
 import android.os.*;
 import java.util.*;
 import java.util.function.Supplier;
 
-final class Metrics {
+final class Metrics implements SensorEventListener {
     private final Panel app;
     private final String missing;
 
     Metrics(Panel app) {
         this.app = app;
+        manager = app.getSystemService(SensorManager.class);
+        for (int type : new int[]{Sensor.TYPE_LIGHT, Sensor.TYPE_AMBIENT_TEMPERATURE,
+                Sensor.TYPE_PRESSURE, Sensor.TYPE_RELATIVE_HUMIDITY}) {
+            Sensor sensor = manager.getDefaultSensor(type);
+            if (sensor != null) manager.registerListener(this, sensor, 1000000);
+        }
         missing = t("No disponible", "Unavailable");
     }
 
@@ -103,6 +110,55 @@ final class Metrics {
         return result;
     }
 
+    private final SensorManager manager;
+    private final Map<Integer,String> sensors = new java.util.concurrent.ConcurrentSkipListMap<>();
+    private boolean low;
+    private String temperature;
+
+    public void onSensorChanged(SensorEvent event) {
+        int type = event.sensor.getType();
+        String unit;
+        switch (type) {
+            case Sensor.TYPE_LIGHT: unit = "lx"; break;
+            case Sensor.TYPE_AMBIENT_TEMPERATURE: unit = "°C"; break;
+            case Sensor.TYPE_PRESSURE: unit = "hPa"; break;
+            default: unit = "%";
+        }
+        sensors.put(type, event.sensor.getName() + String.format("  %.1f ", event.values[0]) + unit);
+    }
+
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    void close() { manager.unregisterListener(this); }
+
+    private String battery() {
+        Intent b = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b == null || !b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return missing;
+        if (b.hasExtra(BatteryManager.EXTRA_TEMPERATURE))
+            temperature = t("Batería", "Battery") + "  " + b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)/10. + " °C";
+        int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 0);
+        int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        if (scale <= 0 || level < 0) return missing;
+        int percent = 100 * level / scale;
+        String status;
+        switch (b.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            case BatteryManager.BATTERY_STATUS_DISCHARGING:
+                low = percent <= 15;
+                status = t("Descargando", "Discharging"); break;
+            case BatteryManager.BATTERY_STATUS_CHARGING: status = t("Cargando", "Charging"); break;
+            case BatteryManager.BATTERY_STATUS_FULL: status = t("Completa", "Full"); break;
+            case BatteryManager.BATTERY_STATUS_NOT_CHARGING: status = t("Sin cargar", "Not charging"); break;
+            default: status = missing;
+        }
+        return percent + "%  ·  " + status;
+    }
+
+    private String alerts() {
+        List<String> active = new ArrayList<>();
+        if (pressure) active.add(t("RAM alta", "High RAM"));
+        if (low) active.add(t("Batería baja", "Low battery"));
+        return active.isEmpty() ? t("Sin alertas", "No alerts") : String.join(" · ", active);
+    }
+
     Map<String,String> read() {
         Map<String,String> rows = new LinkedHashMap<>();
         pressure = false;
@@ -115,6 +171,15 @@ final class Metrics {
         card(rows, t("CPU de la app", "App CPU"), this::cpu);
         card(rows, "GPU", this::gpu);
         card(rows, t("Red del dispositivo", "Device network"), this::network);
+        low = false;
+        temperature = null;
+        card(rows, t("Batería", "Battery"), this::battery);
+        card(rows, t("Sensores", "Sensors"), () -> {
+            List<String> readings = new ArrayList<>(sensors.values());
+            if (temperature != null) readings.add(temperature);
+            return readings.isEmpty() ? missing : String.join("\n", readings);
+        });
+        card(rows, t("Alertas", "Alerts"), this::alerts);
         card(rows, t("Sistema", "System"), () -> Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE);
         return rows;
     }

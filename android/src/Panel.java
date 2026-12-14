@@ -11,6 +11,7 @@ import java.util.concurrent.*;
 
 public class Panel extends Activity {
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
+    private Metrics metrics;
     private ScheduledFuture<?> timer;
     private LinearLayout list;
     private final Map<String, TextView> values = new LinkedHashMap<>();
@@ -75,7 +76,7 @@ public class Panel extends Activity {
     protected void onResume() {
         super.onResume();
         int session = ++generation;
-        Metrics metrics = new Metrics(this);
+        metrics = new Metrics(this);
         timer = worker.scheduleWithFixedDelay(() -> {
             Map<String,String> rows = metrics.read();
             runOnUiThread(() -> {
@@ -87,6 +88,7 @@ public class Panel extends Activity {
     protected void onPause() {
         generation++;
         timer.cancel(false);
+        metrics.close();
         super.onPause();
     }
 
