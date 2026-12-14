@@ -85,6 +85,24 @@ final class Metrics {
             + "\n" + t("Uso y VRAM", "Load and VRAM") + "  ·  " + missing;
     }
 
+    private long rx, tx, last;
+    private String rate(long count, long old, long ms) {
+        if (ms <= 0 || count < 0 || old < 0 || count < old) return missing;
+        return String.format("%.1f KiB/s", (count-old)*1000.0/ms/1024);
+    }
+
+    private String network() {
+        long now = SystemClock.elapsedRealtime();
+        long received = android.net.TrafficStats.getTotalRxBytes();
+        long sent = android.net.TrafficStats.getTotalTxBytes();
+        long ms = last == 0 ? 0 : now-last;
+        String result = "↓ " + rate(received, rx, ms) + "   ↑ " + rate(sent, tx, ms);
+        last = now;
+        rx = received;
+        tx = sent;
+        return result;
+    }
+
     Map<String,String> read() {
         Map<String,String> rows = new LinkedHashMap<>();
         pressure = false;
@@ -96,6 +114,7 @@ final class Metrics {
         });
         card(rows, t("CPU de la app", "App CPU"), this::cpu);
         card(rows, "GPU", this::gpu);
+        card(rows, t("Red del dispositivo", "Device network"), this::network);
         card(rows, t("Sistema", "System"), () -> Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE);
         return rows;
     }
