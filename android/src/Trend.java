@@ -8,9 +8,12 @@ final class Trend extends View {
     private final Options style;
     private float[] data = new float[0];
 
-    Trend(Panel app, Options style) {
+    private final boolean history;
+
+    Trend(Panel app, Options style, boolean history) {
         super(app);
         this.style = style;
+        this.history = history;
     }
 
     void update(float[] values) {
@@ -22,10 +25,11 @@ final class Trend extends View {
     protected void onDraw(Canvas canvas) {
         if (data == null || data.length == 0) return;
         float width = getWidth(), height = getHeight();
-        paint.setColor(style.tint);
-        canvas.drawRoundRect(0, 0, width, height, height/2, height/2, paint);
         paint.setColor(style.accent);
-        if (data.length == 1) {
+        paint.setAlpha(25);
+        canvas.drawRoundRect(0, 0, width, height, history ? 6 : height/2, history ? 6 : height/2, paint);
+        paint.setColor(style.accent);
+        if (!history) {
             canvas.drawRoundRect(0, 0, width * data[0]/100, height, height/2, height/2, paint);
             return;
         }
