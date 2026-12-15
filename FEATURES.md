@@ -1,8 +1,8 @@
 # Estado de las funcionalidades
 
-## Android 1.2
+## Android 1.3
 
-La [guía de instalación y uso](README.md#android) explica cómo actualizar desde 1.1. El panel usa servicios locales de Android y no necesita permisos adicionales.
+La [guía de instalación y uso](README.md#android) explica cómo actualizar desde versiones anteriores. El panel usa servicios locales de Android y no necesita permisos adicionales.
 
 | Sección | Funciones y alcance |
 | --- | --- |
@@ -11,6 +11,16 @@ La [guía de instalación y uso](README.md#android) explica cómo actualizar des
 | Energía | Nivel y estado de carga, alertas en pantalla, temperatura de batería, luz, presión, humedad y temperatura ambiente cuando el dispositivo las facilita. |
 | Equipo | Android, arquitectura, kernel, tiempo encendido, parche de seguridad, renderizador, OpenGL ES, dimensiones disponibles para la app y densidad lógica. |
 | Ajustes | Aspecto, idioma, unidades, frecuencia, límites de alerta, sección inicial y tarjetas del resumen. Las preferencias se guardan en el dispositivo. |
+
+### Funciones del panel móvil
+
+- **Lectura rápida.** Los indicadores de RAM usada, almacenamiento ocupado y batería restante abren su sección al tocarlos. Se pueden ocultar en Ajustes independientemente de las tarjetas y sus gráficos.
+- **Seguimiento.** La hora corresponde a la última lectura. Las barras de RAM y CPU incluyen media, pico y número de muestras de las últimas 30 lecturas. Reanudar la medición inicia una serie nueva.
+- **Pausa.** La lectura congelada se conserva al navegar y al girar el móvil. Cambiar una preferencia en Ajustes reinicia las mediciones.
+- **Favoritos.** Las estrellas de Recursos, Energía y Equipo permiten añadir o quitar tarjetas sin abrir Ajustes. El orden se controla desde Ajustes.
+- **Personalización.** Cuatro colores manuales y Material You desde Android 12, temas claro, oscuro y automático, vista compacta, gráficos opcionales e idiomas español e inglés.
+- **Navegación y accesibilidad.** Cinco destinos con iconos y texto, estado de selección y etiquetas para lectores de pantalla en indicadores, estrellas y muestras de color.
+- **Privacidad y consumo.** Las preferencias son locales. El historial vive en memoria. El muestreo se detiene al salir de la app o entrar en Ajustes.
 
 ### Cómo interpretar los datos
 

@@ -18,15 +18,28 @@ final class Options {
             (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
         spanish = number("language", 0) == 1 || (number("language", 0) == 0 &&
             config.getLocales().get(0).getLanguage().equals("es"));
-        bg = dark ? 0xff101416 : 0xfff1f4f6;
-        surface = dark ? 0xff1c2226 : 0xffffffff;
-        ink = dark ? 0xfff4f7fa : 0xff17212b;
-        muted = dark ? 0xffb5c1ca : 0xff505e69;
-        accent = (dark ? NIGHT : DAY)[number("accent", 0)];
+        int palette = number("accent", 0);
+        if (palette == 4 && android.os.Build.VERSION.SDK_INT >= 31) {
+            bg = context.getColor(dark ? android.R.color.system_neutral1_900 : android.R.color.system_neutral1_50);
+            surface = context.getColor(dark ? android.R.color.system_neutral2_800 : android.R.color.system_neutral1_0);
+            ink = context.getColor(dark ? android.R.color.system_neutral1_50 : android.R.color.system_neutral1_900);
+            muted = context.getColor(dark ? android.R.color.system_neutral2_200 : android.R.color.system_neutral2_700);
+            accent = systemAccent(context, dark);
+        } else {
+            bg = dark ? 0xff101416 : 0xfff1f4f6;
+            surface = dark ? 0xff1c2226 : 0xffffffff;
+            ink = dark ? 0xfff4f7fa : 0xff17212b;
+            muted = dark ? 0xffb5c1ca : 0xff505e69;
+            accent = (dark ? NIGHT : DAY)[palette >= 0 && palette < DAY.length ? palette : 0];
+        }
         tint = android.graphics.Color.rgb(
             mix(accent >> 16, surface >> 16), mix(accent >> 8, surface >> 8), mix(accent, surface));
         space = enabled("compact", false) ? 10 : 16;
         interval = number("interval", 2);
+    }
+
+    static int systemAccent(Context context, boolean dark) {
+        return context.getColor(dark ? android.R.color.system_accent1_100 : android.R.color.system_accent1_700);
     }
 
     private int mix(int a, int b) { return ((a & 255) + 6 * (b & 255)) / 7; }

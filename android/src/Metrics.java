@@ -36,15 +36,15 @@ final class Metrics implements SensorEventListener {
         }
     }
 
-    private final Deque<Integer> ram = new ArrayDeque<>();
+    private final Deque<Float> ram = new ArrayDeque<>();
     private boolean pressure;
 
-    private void history(Tile tile, Deque<Integer> samples, int percent) {
+    private void history(Tile tile, Deque<Float> samples, float percent) {
         if (samples.size() == 30) samples.removeFirst();
         samples.addLast(Math.min(100, Math.max(0, percent)));
         float[] data = new float[samples.size()];
         int i = 0;
-        for (int n : samples) data[i++] = n;
+        for (float n : samples) data[i++] = n;
         graphs.put(tile, data);
     }
 
@@ -57,7 +57,7 @@ final class Metrics implements SensorEventListener {
     private String memory() {
         ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
         app.getSystemService(ActivityManager.class).getMemoryInfo(info);
-        int percent = (int)(100 * (info.totalMem-info.availMem)/info.totalMem);
+        float percent = 100f * (info.totalMem-info.availMem)/info.totalMem;
         pressure = percent >= options.number("ram", 90);
         history(Tile.RAM, ram, percent);
         return usage(info.totalMem, info.availMem);
@@ -75,7 +75,7 @@ final class Metrics implements SensorEventListener {
         return total == 0 ? t("Sin swap", "No swap") : usage(total*1024, free*1024);
     }
 
-    private final Deque<Integer> cpuSamples = new ArrayDeque<>();
+    private final Deque<Float> cpuSamples = new ArrayDeque<>();
     private long previousTime, previousCpu;
     private String cpu() {
         long now = SystemClock.uptimeMillis(), cpu = android.os.Process.getElapsedCpuTime();
@@ -84,7 +84,7 @@ final class Metrics implements SensorEventListener {
         if (previousTime > 0 && now > previousTime) {
             double load = 100. * (cpu-previousCpu)/(now-previousTime)/cores;
             result += String.format("  ·  %.1f%%", load);
-            history(Tile.CPU, cpuSamples, (int)load);
+            history(Tile.CPU, cpuSamples, (float)load);
         }
         previousTime = now;
         previousCpu = cpu;
@@ -93,7 +93,7 @@ final class Metrics implements SensorEventListener {
 
     private String system() {
         long minutes = SystemClock.elapsedRealtime() / 60000;
-        return Build.MANUFACTURER + "  ·  Android " + Build.VERSION.RELEASE
+        return Build.MANUFACTURER + " " + Build.MODEL + "  ·  Android " + Build.VERSION.RELEASE
             + "  ·  API " + Build.VERSION.SDK_INT
             + "\n" + Build.SUPPORTED_ABIS[0] + "  ·  Linux " + System.getProperty("os.version")
             + "\n" + t("Encendido", "Uptime") + String.format("  %d h %02d min", minutes/60, minutes%60)
@@ -185,6 +185,7 @@ final class Metrics implements SensorEventListener {
     }
 
     static final class Sample {
+        final long time = System.currentTimeMillis();
         final Map<Tile,String> rows = new EnumMap<>(Tile.class);
         final Map<Tile,float[]> levels = new EnumMap<>(Tile.class);
     }

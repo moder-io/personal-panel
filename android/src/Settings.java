@@ -84,15 +84,46 @@ final class Settings {
         }
     }
 
+    private void palette() {
+        String[] names = {t("Menta","Mint"), t("Violeta","Violet"), t("Azul","Blue"),
+            t("Coral","Coral"), "Material You"};
+        boolean dynamic = android.os.Build.VERSION.SDK_INT >= 31;
+        int count = dynamic ? names.length : names.length - 1;
+        int selected = o.number("accent", 0);
+        if (selected < 0 || selected >= count) selected = 0;
+        app.label(group, "Color   ·   " + names[selected], 16, o.ink);
+        LinearLayout colors = new LinearLayout(app);
+        group.addView(colors);
+        for (int i = 0; i < count; i++) {
+            final int index = i;
+            int color = i == 4 ? Options.systemAccent(app, o.dark) : (o.dark ? Options.NIGHT : Options.DAY)[i];
+            TextView swatch = app.label(colors, i == selected ? "✓" : "", 20, o.surface);
+            swatch.setSelected(i == selected);
+            swatch.setContentDescription(names[i]);
+            swatch.setGravity(Gravity.CENTER);
+            swatch.setLayoutParams(new LinearLayout.LayoutParams(0, app.dp(52), 1));
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(color);
+            swatch.setBackground(new android.graphics.drawable.InsetDrawable(dot, app.dp(8)));
+            swatch.setOnClickListener(v -> {
+                o.save("accent", index);
+                app.changed();
+            });
+        }
+        if (dynamic) app.label(group, t("El último color usa Material You y sigue al sistema.",
+            "The last color uses Material You and follows the system."), 14, o.muted);
+    }
+
     void render() {
         String system = t("Sistema", "System");
         section(t("Apariencia", "Appearance"));
         choice(t("Tema", "Theme"), "theme", 0,
             new String[]{system,t("Oscuro","Dark"),t("Claro","Light")}, 0,1,2);
-        choice(t("Color", "Color"), "accent", 0,
-            new String[]{t("Menta","Mint"),t("Violeta","Violet"),t("Azul","Blue"),t("Coral","Coral")}, 0,1,2,3);
+        palette();
         choice(t("Idioma","Language"), "language", 0, new String[]{system,"Español","English"}, 0,1,2);
         toggle(t("Vista compacta","Compact layout"), "compact", false, null);
+        toggle(t("Indicadores rápidos","Quick gauges"), "gauges", true, null);
         toggle(t("Mostrar gráficos","Show charts"), "charts", true, null);
 
         section(t("Mediciones", "Monitoring"));
@@ -102,7 +133,7 @@ final class Settings {
         choice(t("Batería baja","Low battery"), "battery", 15, new String[]{"5%","10%","15%","20%","30%"}, 5,10,15,20,30);
 
         section(t("Pantalla de inicio","Start screen"));
-        choice(t("Abrir en","Open on"), "start", 0, app.sections(), 0,1,2,3);
+        choice(t("Abrir en","Open on"), "start", 0, java.util.Arrays.copyOf(app.sections(), 4), 0,1,2,3);
         section(t("Tarjetas del resumen","Overview cards"));
         app.label(group, t("Marca las que quieras ver y usa las flechas para ordenarlas.",
             "Select cards and use the arrows to reorder them."), 14, o.muted);
