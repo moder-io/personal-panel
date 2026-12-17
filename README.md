@@ -74,6 +74,8 @@ En sesiones Wayland con el controlador propietario de NVIDIA, Personal Panel des
 
 ### Compilar
 
+Tras instalar las dependencias de Linux y ejecutar `npm ci`, usa `make check` con GNU Make para compilar la interfaz, validar el formato de Rust, ejecutar Clippy y pasar las pruebas de escritorio.
+
 Requiere Rust estable, Node 22 y las [dependencias de Tauri 2 para Linux](https://v2.tauri.app/start/prerequisites/#linux). En Fedora:
 
 ```sh
