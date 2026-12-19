@@ -419,7 +419,7 @@ pub enum Module {
     Diagnostics,
 }
 
-fn command(executable: &str, args: &[&str]) -> Value {
+pub(crate) fn command(executable: &str, args: &[&str]) -> Value {
     let path = ["/usr/bin", "/bin"]
         .into_iter()
         .map(|base| Path::new(base).join(executable))

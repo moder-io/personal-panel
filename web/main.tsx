@@ -1,3 +1,4 @@
+import { Center } from './center';
 import { invoke } from '@tauri-apps/api/core';
 import { Command, Menu, X } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
@@ -14,7 +15,7 @@ import '@fontsource-variable/dm-sans';
 import './style.css';
 
 const groups: {es: string; en: string; pages: Page[]}[] = [
-  {es: 'Equipo', en: 'Computer', pages: ['dashboard', 'hardware', 'processes', 'storage', 'network', 'energy', 'peripherals']},
+  {es: 'Equipo', en: 'Computer', pages: ['dashboard', 'center', 'hardware', 'processes', 'storage', 'network', 'energy', 'peripherals']},
   {es: 'Escritorio', en: 'Desktop', pages: ['displays', 'sound', 'applications', 'services', 'desktop', 'security']},
   {es: 'Herramientas', en: 'Tools', pages: ['terminal', 'backups', 'diagnostics', 'settings']},
 ];
@@ -144,7 +145,7 @@ function App() {
   }, [dashboard?.alerts, profile?.notifications, es]);
 
   useEffect(() => {
-    if (page === 'dashboard' || page === 'hardware' || page === 'processes' || page === 'settings' || page === 'terminal' || page === 'backups') return;
+    if (page === 'dashboard' || page === 'hardware' || page === 'processes' || page === 'settings' || page === 'terminal' || page === 'center' || page === 'backups') return;
     let active = true;
     const request = invoke<SystemDataValue>('system_module', {section: page});
     void request.then(data => { if (active) setSection(data); }).catch(error => {
@@ -258,6 +259,7 @@ function App() {
         {page === 'dashboard' ? <Dashboard config={config} profile={profile} data={dashboard ?? {}} history={history} readOnly={Boolean(issues?.profile)} save={update} run={run}/>
           : page === 'processes' ? <Processes data={processes ?? []} lang={lang} run={run}/>
           : page === 'settings' ? <Settings key={JSON.stringify(config)} config={config} profile={profile} readOnly={Boolean(issues?.profile)} update={update} run={run}/>
+          : page === 'center' ? <Center es={es} navigate={navigate}/>
           : page === 'backups' ? <Backup lang={lang} run={run}/>
           : <SystemData section={page} data={page === 'hardware' ? hardware ?? section : section} lang={lang} run={run} refresh={() => {setRevision(value => value + 1);}}/>}
         {page === 'storage' && <FolderAnalysis lang={lang} run={run}/>}

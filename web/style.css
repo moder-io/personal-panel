@@ -265,3 +265,15 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--field); o
 .metric-bars { display: flex; align-items: end; gap: 2px; height: 42px; margin-block: 4px; border-bottom: 1px solid var(--line); }
 .metric-bars span { flex: 1 1 0; max-width: 14px; border-radius: 2px 2px 0 0; background: var(--accent-ink); }
 .metric-range { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-variant-numeric: tabular-nums; }
+
+.center-actions {display:flex; flex-wrap:wrap; gap:.45rem; margin-block:.8rem}
+.center-actions button, .center-grid h2 {display:flex; align-items:center; gap:.55rem}
+.center-actions button {border:1px solid var(--line); background:var(--field); color:var(--text); border-radius:12px; padding:.55rem .85rem}
+.center-actions button:hover {background:var(--accent-wash); border-color:var(--accent)}
+.center-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:1rem}
+.center-grid article {min-width:0; background:var(--panel); padding:1.25rem; border:1px solid var(--line); border-radius:20px}
+.center-grid h2 {margin:0 0 1rem; font-size:1.2rem}
+.center-grid svg, .center-grid summary {color:var(--accent-ink)}
+.center-grid summary {cursor:pointer; padding:.4rem 0}
+.center-grid pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:15rem; overflow:auto; background:var(--field); padding:.75rem; border-radius:.6rem; font: .85rem/1.6 var(--mono)}
+.center-grid p {color:var(--muted)}

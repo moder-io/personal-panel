@@ -2,7 +2,7 @@ export const widgets = ['cpu', 'memory', 'gpu', 'swap', 'disk', 'system', 'batte
 export type Widget = typeof widgets[number];
 export const modules = ['storage', 'network', 'displays', 'sound', 'applications', 'services', 'desktop', 'energy', 'security', 'peripherals', 'diagnostics'] as const;
 export type SystemModule = typeof modules[number];
-export type Page = 'dashboard' | 'hardware' | 'processes' | SystemModule | 'settings' | 'terminal' | 'backups';
+export type Page = 'dashboard' | 'hardware' | 'processes' | SystemModule | 'settings' | 'terminal' | 'backups' | 'center';
 export type Language = 'es' | 'en';
 export type Theme = 'dark' | 'light' | 'system';
 

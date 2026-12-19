@@ -59,3 +59,11 @@ Las operaciones sensibles piden confirmación. Cuando systemd, UDisks2 u otro se
 El escáner usa tamaño lógico, omite enlaces simbólicos y otros dispositivos, cuenta una sola vez archivos con enlaces duros y compara por SHA-256 los candidatos de 64 KiB o más. Se limita a 100 000 entradas y a 512 MiB de lectura para hashes. Las copias manuales no cruzan a otros sistemas de archivos.
 
 Las alertas nativas de batería y memoria se emiten al detectar la condición en el dashboard activo si las notificaciones están habilitadas. La aplicación no monitoriza esas condiciones cuando está cerrada.
+
+### Centro de control de Linux
+
+En **Equipo → Centro de control** puedes consultar unidades fallidas del sistema y la sesión, uso de disco, instalaciones RPM recientes y accesos a los módulos de administración. La vista se renueva al abrirla o al pulsar **Actualizar vista**.
+
+La integración opcional con systemd consulta `entorno.timer` y los últimos 300 mensajes de `entorno.service`. Muestra hasta 30 archivos `entorno-*.tar.gz` de `~/.local/state/entorno/copias`. La fecha de Restic procede del registro y puede corresponder a una ejecución anterior. Verifica el repositorio para comprobar su integridad.
+
+Los accesos dependen del software instalado. Usa solo scripts de confianza en `~/.local/bin`. El diálogo nativo muestra la ruta y los argumentos antes de abrir Dev Center (`agente panel`) o ejecutar en Kitty los comandos locales `copias verificar`, `copia-externa estado|verificar|restaurar`, `diagnostico`, `actualizar` y la consulta de Podman. Los scripts externos determinan el resultado y deben implementar esas operaciones, incluida la restauración en una carpeta nueva. Los paquetes no incluyen estos scripts ni las copias del usuario.

@@ -1,5 +1,5 @@
 import {
-  Activity, AppWindow, AudioLines, BatteryCharging, Bell, Cable, CircuitBoard,
+  SlidersHorizontal, Activity, AppWindow, AudioLines, BatteryCharging, Bell, Cable, CircuitBoard,
   ClipboardList, Cpu, DatabaseBackup, HardDrive, LayoutDashboard, Link2,
   ListTree, MemoryStick, Monitor, Network, NotebookPen, PanelsTopLeft, Power,
   Repeat2, Settings2, ShieldCheck, TerminalSquare, Thermometer, Zap,
@@ -7,7 +7,7 @@ import {
 import type { Page, Widget } from './types';
 
 export const icons: Record<Page | Widget, typeof Cpu> = {
-  dashboard: LayoutDashboard, hardware: CircuitBoard, processes: Activity,
+  center: SlidersHorizontal, dashboard: LayoutDashboard, hardware: CircuitBoard, processes: Activity,
   storage: HardDrive, network: Network, displays: Monitor, sound: AudioLines,
   applications: AppWindow, services: ListTree, desktop: PanelsTopLeft, energy: Zap,
   security: ShieldCheck, peripherals: Cable, diagnostics: ClipboardList,

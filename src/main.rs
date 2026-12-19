@@ -1,3 +1,4 @@
+mod center;
 mod config;
 mod controls;
 mod files;
@@ -533,6 +534,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            center::overview,
+            center::launch_tool,
             profile,
             save_profile,
             dashboard,
