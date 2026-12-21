@@ -1,12 +1,12 @@
 # Estado de las funcionalidades
 
-## Android 1.3
+## Android 1.5
 
 La [guía de instalación y uso](README.md#android) explica cómo actualizar desde versiones anteriores. El panel usa servicios locales de Android y no necesita permisos adicionales.
 
 | Sección | Funciones y alcance |
 | --- | --- |
-| Resumen | Selección y orden de las once tarjetas. Toca una para abrir su sección. El botón Atrás vuelve al resumen. |
+| Resumen | Selección y orden de las once tarjetas. Toca una para resaltar la métrica en su sección. Atrás recupera la posición del resumen. |
 | Recursos | RAM del teléfono, CPU consumida por la app, partición interna de datos, swap si se puede consultar y tráfico total del dispositivo. CPU y RAM conservan hasta 30 muestras por sesión. |
 | Energía | Nivel y estado de carga, alertas en pantalla, temperatura de batería, luz, presión, humedad y temperatura ambiente cuando el dispositivo las facilita. |
 | Equipo | Android, arquitectura, kernel, tiempo encendido, parche de seguridad, renderizador, OpenGL ES, dimensiones disponibles para la app y densidad lógica. |
@@ -19,7 +19,7 @@ La [guía de instalación y uso](README.md#android) explica cómo actualizar des
 - **Pausa.** La lectura congelada se conserva al navegar y al girar el móvil. Cambiar una preferencia en Ajustes reinicia las mediciones.
 - **Favoritos.** Las estrellas de Recursos, Energía y Equipo permiten añadir o quitar tarjetas sin abrir Ajustes. El orden se controla desde Ajustes.
 - **Personalización.** Cuatro colores manuales y Material You desde Android 12, temas claro, oscuro y automático, vista compacta, gráficos opcionales e idiomas español e inglés.
-- **Navegación y accesibilidad.** Cinco destinos con iconos y texto, estado de selección y etiquetas para lectores de pantalla en indicadores, estrellas y muestras de color.
+- **Navegación y accesibilidad.** Barra lateral desde 600 dp y barra inferior en ventanas estrechas. Si falta espacio para el texto, se mantienen los iconos con sus descripciones. Cinco destinos con estado de selección y etiquetas para lectores de pantalla en indicadores, estrellas y muestras de color.
 - **Privacidad y consumo.** Las preferencias son locales. El historial vive en memoria. El muestreo se detiene al salir de la app o entrar en Ajustes.
 
 ### Cómo interpretar los datos
@@ -27,7 +27,7 @@ La [guía de instalación y uso](README.md#android) explica cómo actualizar des
 - El porcentaje de CPU expresa el tiempo consumido por Personal Panel respecto a la capacidad de los núcleos disponibles. Android puede restringir las lecturas globales. La edición móvil no ofrece consumo global de CPU, ocupación de GPU ni VRAM.
 - La primera velocidad de red y el primer porcentaje de CPU necesitan dos lecturas. El tráfico suma las interfaces del dispositivo. La unidad predeterminada es KiB/s. Puedes cambiarla a Mb/s.
 - Las barras de RAM y CPU representan porcentajes de 0 a 100 por muestra. Las barras de batería y almacenamiento reflejan el nivel actual. Los gráficos se pueden ocultar.
-- Por defecto, la tarjeta Alertas avisa si la RAM alcanza el 90 % o si la batería baja al 15 % durante la descarga. Las alertas se muestran dentro de la aplicación.
+- Por defecto, la tarjeta Alertas avisa si la RAM o el almacenamiento ocupado alcanzan el 90 % o si la batería baja al 15 % durante la descarga. Los límites son configurables. Las alertas se muestran dentro de la aplicación, con un acceso destacado en el resumen.
 - Pausar conserva la última lectura visible. Reanudar comienza una sesión nueva. Entrar en Ajustes o salir de la aplicación también detiene el muestreo. Las preferencias persisten y los históricos son temporales.
 
 ## Linux

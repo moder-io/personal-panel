@@ -37,7 +37,6 @@ final class Metrics implements SensorEventListener {
     }
 
     private final Deque<Float> ram = new ArrayDeque<>();
-    private boolean pressure;
 
     private void history(Tile tile, Deque<Float> samples, float percent) {
         if (samples.size() == 30) samples.removeFirst();
@@ -57,8 +56,9 @@ final class Metrics implements SensorEventListener {
     private String memory() {
         ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
         app.getSystemService(ActivityManager.class).getMemoryInfo(info);
+        if (info.totalMem <= 0 || info.availMem < 0 || info.availMem > info.totalMem) return missing;
         float percent = 100f * (info.totalMem-info.availMem)/info.totalMem;
-        pressure = percent >= options.number("ram", 90);
+
         history(Tile.RAM, ram, percent);
         return usage(info.totalMem, info.availMem);
     }
@@ -112,6 +112,7 @@ final class Metrics implements SensorEventListener {
 
     private long rx, tx, last;
     private String rate(long count, long old, long ms) {
+        if (ms <= 0 && count >= 0) return t("Midiendo…", "Measuring…");
         if (ms <= 0 || count < 0 || old < 0 || count < old) return missing;
         if (options.enabled("bits", false))
             return String.format("%.2f Mb/s", (count-old)*.008/ms);
@@ -177,14 +178,27 @@ final class Metrics implements SensorEventListener {
         return percent + "%  ·  " + status;
     }
 
-    private String alerts() {
+    private String alerts(Sample sample) {
         List<String> active = new ArrayList<>();
-        if (pressure) active.add(t("RAM alta", "High RAM"));
+        if (sample.above(Tile.RAM, options.number("ram", 90)))
+            active.add(t("RAM alta", "High RAM"));
+        if (sample.above(Tile.STORAGE, options.number("storageLimit", 90)))
+            active.add(t("Poco espacio libre", "Low storage"));
         if (low) active.add(t("Batería baja", "Low battery"));
-        return active.isEmpty() ? t("Sin alertas", "No alerts") : String.join(" · ", active);
+        sample.warning = !active.isEmpty();
+        if (sample.warning) return String.join(" · ", active);
+        return sample.levels.keySet().containsAll(Arrays.asList(Tile.RAM, Tile.STORAGE, Tile.BATTERY))
+            ? t("Sin alertas", "No alerts") : t("Datos incompletos", "Incomplete data");
     }
 
     static final class Sample {
+        boolean warning;
+
+        boolean above(Tile tile, int limit) {
+            float[] values = levels.get(tile);
+            return values != null && values[values.length - 1] >= limit;
+        }
+
         final long time = System.currentTimeMillis();
         final Map<Tile,String> rows = new EnumMap<>(Tile.class);
         final Map<Tile,float[]> levels = new EnumMap<>(Tile.class);
@@ -194,7 +208,7 @@ final class Metrics implements SensorEventListener {
         Sample sample = new Sample();
         Map<Tile,String> rows = sample.rows;
         graphs.clear();
-        pressure = false;
+
         card(rows, Tile.RAM, this::memory);
         card(rows, Tile.SWAP, this::swap);
         card(rows, Tile.STORAGE, () -> {
@@ -214,7 +228,7 @@ final class Metrics implements SensorEventListener {
             if (temperature != null) readings.add(temperature);
             return readings.isEmpty() ? missing : String.join("\n", readings);
         });
-        card(rows, Tile.ALERTS, this::alerts);
+
         card(rows, Tile.SYSTEM, this::system);
         card(rows, Tile.DISPLAY, () -> {
             android.util.DisplayMetrics display = app.getResources().getDisplayMetrics();
@@ -222,6 +236,7 @@ final class Metrics implements SensorEventListener {
                 + display.densityDpi + " dpi";
         });
         sample.levels.putAll(graphs);
+        rows.put(Tile.ALERTS, alerts(sample));
         return sample;
     }
 }

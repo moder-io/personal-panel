@@ -39,6 +39,10 @@ final class Gauge extends TextView {
     protected void onDraw(Canvas canvas) {
         float x = getWidth()/2f, y = getHeight()/2f;
         float r = Math.min(x, y) - stroke.getStrokeWidth();
+        if (getPaint().measureText(getText().toString()) + stroke.getStrokeWidth() * 2 > 2 * r) {
+            super.onDraw(canvas);
+            return;
+        }
         stroke.setColor(style.surface);
         canvas.drawArc(x-r, y-r, x+r, y+r, 135, 270, false, stroke);
         stroke.setColor(style.accent);

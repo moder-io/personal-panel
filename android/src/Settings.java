@@ -37,7 +37,17 @@ final class Settings {
     private void choice(String title, String key, int fallback, String[] names, int... values) {
         int selected = 0;
         for (int i = 0; i < values.length; i++) if (values[i] == o.number(key, fallback)) selected = i;
-        TextView item = row(title + "   ·   " + names[selected] + "   ›");
+        LinearLayout item = new LinearLayout(app);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(0, app.dp(8), 0, app.dp(8));
+        item.setMinimumHeight(app.dp(52));
+        group.addView(item);
+        LinearLayout details = new LinearLayout(app);
+        details.setOrientation(LinearLayout.VERTICAL);
+        item.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        app.label(details, title, 16, o.ink);
+        app.label(details, names[selected], 14, o.muted);
+        app.label(item, "›", 22, o.accent).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         final int index = selected;
         item.setOnClickListener(v -> dialog().setTitle(title)
             .setSingleChoiceItems(names, index, (d, which) -> {
@@ -130,6 +140,8 @@ final class Settings {
         choice(t("Intervalo","Interval"), "interval", 2, new String[]{"1 s","2 s","5 s","10 s","30 s"}, 1,2,5,10,30);
         toggle(t("Red en Mb/s en vez de KiB/s","Network in Mb/s instead of KiB/s"), "bits", false, null);
         choice(t("RAM alta","High RAM"), "ram", 90, new String[]{"70%","80%","85%","90%","95%"}, 70,80,85,90,95);
+        choice(t("Espacio ocupado","Storage used"), "storageLimit", 90,
+            new String[]{"70%","80%","85%","90%","95%"}, 70,80,85,90,95);
         choice(t("Batería baja","Low battery"), "battery", 15, new String[]{"5%","10%","15%","20%","30%"}, 5,10,15,20,30);
 
         section(t("Pantalla de inicio","Start screen"));
