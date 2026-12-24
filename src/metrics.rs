@@ -15,6 +15,21 @@ struct Cpu {
     percent: Option<f64>,
 }
 
+impl Cpu {
+    fn update(&mut self, total: u64, idle: u64) -> Option<f64> {
+        let (old_total, old_idle) = self.previous.replace((total, idle))?;
+        if total == old_total && idle == old_idle {
+            return self.percent;
+        }
+        // A counter reset invalidates this interval. Keep the new baseline.
+        self.percent = None;
+        let elapsed = total.checked_sub(old_total)?;
+        let busy = elapsed.checked_sub(idle.checked_sub(old_idle)?)?;
+        self.percent = Some(100.0 * busy as f64 / elapsed as f64);
+        self.percent
+    }
+}
+
 pub(crate) fn read(path: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(path).ok()
 }
@@ -36,15 +51,7 @@ impl Metrics {
                 idle += counter;
             }
         }
-        if let Some((old_total, old_idle)) = state.previous.replace((total, idle))
-            && total > old_total
-            && idle >= old_idle
-        {
-            let elapsed = total - old_total;
-            let busy = elapsed.saturating_sub(idle - old_idle);
-            state.percent = Some(100.0 * busy as f64 / elapsed as f64);
-        }
-        state.percent
+        state.update(total, idle)
     }
 
     fn network(&self) -> Value {
@@ -210,4 +217,22 @@ fn alert_messages() -> Vec<&'static str> {
         alerts.push("batteryLow");
     }
     alerts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cpu;
+
+    #[test]
+    fn cpu_recovers_after_counter_discontinuities() {
+        let mut cpu = Cpu::default();
+        assert_eq!(cpu.update(100, 40), None);
+        assert_eq!(cpu.update(200, 90), Some(50.0));
+        assert_eq!(cpu.update(200, 90), Some(50.0));
+        assert_eq!(cpu.update(10, 5), None);
+        assert_eq!(cpu.update(110, 30), Some(75.0));
+        assert_eq!(cpu.update(120, 29), None);
+        assert_eq!(cpu.update(125, 40), None);
+        assert_eq!(cpu.update(225, 120), Some(20.0));
+    }
 }
