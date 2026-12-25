@@ -33,11 +33,13 @@ final class Trend extends View {
             canvas.drawRoundRect(0, 0, width * data[0]/100, height, height/2, height/2, paint);
             return;
         }
-        float step = width / 30;
+        // Keep the newest sample on the right, even while the history fills up.
+        float step = width / Math.max(10, data.length);
+        float minHeight = getResources().getDisplayMetrics().density * 1.5f;
         for (int i = 0; i < data.length; i++) {
-            float x = i * step;
+            float x = width - (data.length - i) * step + step * .14f;
             float top = height * (1 - data[i]/100);
-            canvas.drawRoundRect(x, Math.min(height - 3, top), x + step * .72f, height, 4, 4, paint);
+            canvas.drawRoundRect(x, Math.min(height - minHeight, top), x + step * .72f, height, 4, 4, paint);
         }
     }
 }

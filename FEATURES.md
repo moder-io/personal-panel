@@ -15,7 +15,7 @@ La [guía de instalación y uso](README.md#android) explica cómo actualizar des
 ### Funciones del panel móvil
 
 - **Lectura rápida.** Los indicadores de RAM usada, almacenamiento ocupado y batería restante abren su sección al tocarlos. Se pueden ocultar en Ajustes independientemente de las tarjetas y sus gráficos.
-- **Seguimiento.** La hora corresponde a la última lectura. Las barras de RAM y CPU incluyen media, pico y número de muestras de las últimas 30 lecturas. Reanudar la medición inicia una serie nueva.
+- **Seguimiento.** La hora corresponde a la última lectura. El resumen muestra gráficos compactos de RAM y CPU. Toca una tarjeta para consultar en Recursos la media, el pico y el número de muestras de las últimas 30 lecturas. Reanudar la medición inicia una serie nueva.
 - **Pausa.** La lectura congelada se conserva al navegar y al girar el móvil. Cambiar una preferencia en Ajustes reinicia las mediciones.
 - **Favoritos.** Las estrellas de Recursos, Energía y Equipo permiten añadir o quitar tarjetas sin abrir Ajustes. El orden se controla desde Ajustes.
 - **Personalización.** Cuatro colores manuales y Material You desde Android 12, temas claro, oscuro y automático, vista compacta, gráficos opcionales e idiomas español e inglés.

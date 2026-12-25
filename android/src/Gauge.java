@@ -7,20 +7,20 @@ import android.widget.TextView;
 /** Text stays scalable and accessible independently of the decorative arc. */
 final class Gauge extends TextView {
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Options style;
+    private final int color;
     private final String name;
     private int percent = -1;
 
-    Gauge(Panel panel, Options style, String name) {
+    Gauge(Panel panel, String name, Tile tile) {
         super(panel);
-        this.style = style;
+        color = tile == Tile.RAM ? 0xff94ffdc : tile == Tile.STORAGE ? 0xffa5ddff : 0xffffdc94;
         this.name = name;
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeWidth(panel.dp(6));
         setGravity(Gravity.CENTER);
-        setTextSize(17);
-        setTextColor(style.ink);
+        setTextSize(18);
+        setTextColor(Color.WHITE);
         setTypeface(Typeface.DEFAULT_BOLD);
         setMinHeight(panel.dp(80));
         update(null);
@@ -43,9 +43,9 @@ final class Gauge extends TextView {
             super.onDraw(canvas);
             return;
         }
-        stroke.setColor(style.surface);
+        stroke.setColor(0x40ffffff);
         canvas.drawArc(x-r, y-r, x+r, y+r, 135, 270, false, stroke);
-        stroke.setColor(style.accent);
+        stroke.setColor(color);
         if (percent > 0) canvas.drawArc(x-r, y-r, x+r, y+r, 135, 2.7f * percent, false, stroke);
         super.onDraw(canvas);
     }

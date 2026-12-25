@@ -24,6 +24,7 @@ public class Panel extends Activity {
     private Options o;
     private LinearLayout list;
     private ScrollView scroll;
+    private View cardSettings;
     private int generation, page;
     private boolean resumed, paused;
 
@@ -166,26 +167,32 @@ public class Panel extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         if (!large) title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        if (page == 4) new Settings(this, o).render();
+        cardSettings = null;
+        if (page == 4) cardSettings = new Settings(this, o).render();
         else {
             control = label(heading, paused ? t("Reanudar","Resume") : t("Pausar","Pause"), 15, o.accent);
             control.setEnabled(latest != null);
             control.setPadding(dp(14), 0, dp(14), 0);
             control.setGravity(Gravity.CENTER);
             control.setMinHeight(dp(48));
-            control.setBackground(shape(o.accent, 24));
-            control.setTextColor(o.bg);
+            control.setBackground(shape(paused ? o.accent : o.tint, 24));
+            control.setTextColor(paused ? o.bg : o.accent);
             control.setTypeface(Typeface.DEFAULT_BOLD);
             control.setOnClickListener(v -> {
                 if (latest == null) return;
                 paused = !paused;
                 if (paused) stop(); else start();
-                render(0);
+                render(scroll.getScrollY());
             });
             status = label(list, t("Midiendo…", "Measuring…"), 13, o.muted);
+            GradientDrawable marker = shape(paused ? o.muted : o.accent, 4);
+            marker.setBounds(0, 0, dp(8), dp(8));
+            status.setCompoundDrawables(marker, null, null, null);
+            status.setCompoundDrawablePadding(dp(6));
             warning = null;
             if (page == 0) {
                 warning = label(list, "", 16, o.dark ? 0xffffdfab : 0xff663700);
+                ((LinearLayout.LayoutParams) warning.getLayoutParams()).topMargin = dp(10);
                 warning.setBackground(shape(o.dark ? 0xff513412 : 0xffffe8c3, 16));
                 warning.setPadding(dp(16), dp(10), dp(16), dp(10));
                 warning.setGravity(Gravity.CENTER_VERTICAL);
@@ -194,9 +201,10 @@ public class Panel extends Activity {
                 warning.setVisibility(View.GONE);
                 warning.setOnClickListener(v -> showMetric(Tile.ALERTS));
                 if (o.enabled("gauges", true)) overview();
+                favoritesHeader(large);
                 for (Tile tile : o.home()) tile(tile);
                 if (values.isEmpty()) label(card(true), t("Elige tarjetas en Ajustes.",
-                    "Choose cards in Settings."), 17, o.ink).setOnClickListener(v -> navigate(4));
+                    "Choose cards in Settings."), 17, o.ink).setOnClickListener(v -> editFavorites());
             } else for (Tile tile : Tile.values()) if (tile.page == page) tile(tile);
             if (latest != null) display(latest);
         }
@@ -240,9 +248,43 @@ public class Panel extends Activity {
         current.post(() -> current.scrollTo(0, offset));
     }
 
+    private void editFavorites() {
+        navigate(4);
+        ScrollView current = scroll;
+        View section = cardSettings;
+        current.post(() -> {
+            current.scrollTo(0, section.getTop() - dp(12));
+            section.announceForAccessibility(t("Tarjetas del resumen", "Overview cards"));
+        });
+    }
+
+    private void favoritesHeader(boolean large) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, 0);
+        if (large) row.setOrientation(LinearLayout.VERTICAL);
+        list.addView(row);
+        TextView title = label(row, t("Mis tarjetas", "My cards"), 20, o.ink);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        if (!large) title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        TextView edit = label(row, t("Editar", "Edit"), 15, o.accent);
+        edit.setTypeface(Typeface.DEFAULT_BOLD);
+        edit.setMinHeight(dp(48));
+        edit.setMinWidth(dp(64));
+        edit.setGravity(Gravity.CENTER);
+        edit.setOnClickListener(v -> editFavorites());
+    }
+
     private void overview() {
         LinearLayout row = card(true);
-        boolean stacked = getResources().getConfiguration().fontScale > 1.35f;
+        int base = o.dark ? o.tint : o.accent;
+        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{base, Color.rgb(Color.red(base)*2/3, Color.green(base)*2/3, Color.blue(base)*2/3)});
+        background.setCornerRadius(dp(26));
+        row.setBackground(background);
+        android.content.res.Configuration config = getResources().getConfiguration();
+        boolean stacked = config.fontScale > 1.25f || config.screenWidthDp < 300 * config.fontScale;
         row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         for (Tile tile : new Tile[]{Tile.RAM, Tile.STORAGE, Tile.BATTERY}) {
             LinearLayout column = new LinearLayout(this);
@@ -251,11 +293,12 @@ public class Panel extends Activity {
             row.addView(column, stacked ? new LinearLayout.LayoutParams(-1, -2)
                 : new LinearLayout.LayoutParams(0, -2, 1));
             String name = tile == Tile.STORAGE ? t("Disco", "Storage") : tile.title(this);
-            Gauge gauge = new Gauge(this, o, name);
+            Gauge gauge = new Gauge(this, name, tile);
             if (stacked) gauge.setMinHeight(dp(100));
             column.addView(gauge, new LinearLayout.LayoutParams(stacked ? dp(110) : -1, -2));
             gauges.put(tile, gauge);
-            TextView caption = label(column, name, 13, o.ink);
+            TextView caption = label(column, name, 14, Color.WHITE);
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             caption.setGravity(Gravity.CENTER);
             if (stacked) caption.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
             column.setOnClickListener(v -> showMetric(tile));
@@ -264,6 +307,12 @@ public class Panel extends Activity {
 
     private void tile(Tile tile) {
         LinearLayout card = card(false);
+        if (page == 0) {
+            LinearLayout.LayoutParams layout = (LinearLayout.LayoutParams) card.getLayoutParams();
+            layout.topMargin = values.isEmpty() ? 0 : dp(8);
+            int vertical = dp(o.space == 10 ? 8 : 12);
+            card.setPadding(dp(o.space), vertical, dp(o.space), vertical);
+        }
         if (tile == focus) {
             GradientDrawable outline = shape(o.surface, 24);
             outline.setStroke(dp(2), o.accent);
@@ -272,11 +321,20 @@ public class Panel extends Activity {
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(heading);
-        TextView title = label(heading, tile.title(this), 16, o.accent);
+        TextView title = label(heading, tile.title(this), page == 0 ? 14 : 16, o.accent);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        boolean history = tile == Tile.RAM || tile == Tile.CPU;
+        boolean inline = page == 0 && history && getResources().getConfiguration().fontScale <= 1.25f;
         if (page == 0) {
-            label(heading, "›", 20, o.muted).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            if (inline && o.enabled("charts", true)) {
+                Trend spark = new Trend(this, o, true);
+                heading.addView(spark, new LinearLayout.LayoutParams(dp(88), dp(24)));
+                charts.put(tile, spark);
+            }
+            TextView arrow = label(heading, "›", 20, o.muted);
+            arrow.setPadding(dp(12), 0, 0, 0);
+            arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             card.setOnClickListener(v -> showMetric(tile));
         } else {
             TextView pin = label(heading, "", 23, o.accent);
@@ -295,8 +353,7 @@ public class Panel extends Activity {
         value.setPadding(0, dp(5), 0, 0);
         values.put(tile, value);
 
-        if (!o.enabled("charts", true)) return;
-        boolean history = tile == Tile.RAM || tile == Tile.CPU;
+        if (inline || !o.enabled("charts", true)) return;
         Trend graph = new Trend(this, o, history);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
             dp(history ? 34 : 7));
@@ -304,7 +361,11 @@ public class Panel extends Activity {
         graph.setVisibility(View.GONE);
         card.addView(graph, params);
         charts.put(tile, graph);
-        if (history) stats.put(tile, label(card, "", 12, o.muted));
+        if (history && page != 0) {
+            TextView detail = label(card, "", 13, o.muted);
+            detail.setPadding(0, dp(6), 0, 0);
+            stats.put(tile, detail);
+        }
     }
 
     private void updatePin(Tile tile, TextView pin) {

@@ -125,7 +125,7 @@ final class Settings {
             "The last color uses Material You and follows the system."), 14, o.muted);
     }
 
-    void render() {
+    View render() {
         String system = t("Sistema", "System");
         section(t("Apariencia", "Appearance"));
         choice(t("Tema", "Theme"), "theme", 0,
@@ -147,6 +147,7 @@ final class Settings {
         section(t("Pantalla de inicio","Start screen"));
         choice(t("Abrir en","Open on"), "start", 0, java.util.Arrays.copyOf(app.sections(), 4), 0,1,2,3);
         section(t("Tarjetas del resumen","Overview cards"));
+        View cards = group;
         app.label(group, t("Marca las que quieras ver y usa las flechas para ordenarlas.",
             "Select cards and use the arrows to reorder them."), 14, o.muted);
         List<Tile> items = o.home();
@@ -159,5 +160,6 @@ final class Settings {
             .setMessage(t("Se perderá tu personalización.", "Your customizations will be lost."))
             .setNegativeButton(t("Cancelar","Cancel"), null)
             .setPositiveButton(reset, (d, which) -> { o.reset(); app.changed(); }).show());
+        return cards;
     }
 }

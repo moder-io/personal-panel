@@ -15,7 +15,7 @@ Abre la APK en Android 8 o posterior. Si tienes una versión anterior, instálal
 1. Abre **Ajustes** en la barra inferior o lateral. En **Apariencia**, selecciona el tema del sistema, claro u oscuro. Toca una muestra para elegir menta, violeta, azul o coral. Desde Android 12, la quinta muestra activa **Material You** y sigue los colores del sistema. También puedes cambiar el idioma y activar la vista compacta o los gráficos.
 2. En **Mediciones**, elige una actualización cada 1, 2, 5, 10 o 30 segundos. Cambia las unidades de red y los umbrales de RAM alta, espacio ocupado y batería baja. Los valores iniciales son 2 segundos, KiB/s, 90 % de RAM, 90 % de almacenamiento y 15 % de batería.
 3. En **Pantalla de inicio**, elige Resumen, Recursos, Energía o Equipo. La selección se aplicará en el siguiente inicio de la app.
-4. En **Tarjetas del resumen**, marca las métricas que quieras consultar y usa las flechas para cambiar su orden. Las tarjetas ocultas siguen disponibles en su sección. Si desmarcas todas, el resumen mostrará un acceso a los ajustes.
+4. En **Resumen**, toca **Editar** junto a **Mis tarjetas**. En **Tarjetas del resumen**, marca las métricas que quieras consultar y usa las flechas para cambiar su orden. Las tarjetas ocultas siguen disponibles en su sección. Si desmarcas todas, el resumen mostrará un acceso a los ajustes.
 5. En Recursos, Energía o Equipo, toca la estrella para añadir o quitar una tarjeta del resumen.
 6. Toca un indicador o una tarjeta para localizar la métrica resaltada en su sección. Con **Atrás** vuelves a la posición anterior del resumen. Usa **Pausar** para examinar una lectura y **Reanudar** para volver a medir.
 
