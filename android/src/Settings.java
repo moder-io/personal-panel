@@ -49,7 +49,7 @@ final class Settings {
         app.label(details, names[selected], 14, o.muted);
         app.label(item, "›", 22, o.accent).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         final int index = selected;
-        item.setOnClickListener(v -> dialog().setTitle(title)
+        app.action(item, 12, v -> dialog().setTitle(title)
             .setSingleChoiceItems(names, index, (d, which) -> {
                 d.dismiss();
                 o.save(key, values[which]);
@@ -87,7 +87,7 @@ final class Settings {
             }
             arrow.setContentDescription((direction < 0 ? t("Subir ", "Move up ") :
                 t("Bajar ", "Move down ")) + title);
-            arrow.setOnClickListener(v -> {
+            app.action(arrow, 24, v -> {
                 o.move(tile, direction);
                 app.changed();
             });
@@ -116,7 +116,7 @@ final class Settings {
             dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             dot.setColor(color);
             swatch.setBackground(new android.graphics.drawable.InsetDrawable(dot, app.dp(8)));
-            swatch.setOnClickListener(v -> {
+            app.action(swatch, 24, v -> {
                 o.save("accent", index);
                 app.changed();
             });
@@ -156,7 +156,7 @@ final class Settings {
 
         section("Personal Panel");
         String reset = t("Restablecer ajustes","Reset settings");
-        row(reset).setOnClickListener(v -> dialog().setTitle(reset)
+        app.action(row(reset), 12, v -> dialog().setTitle(reset)
             .setMessage(t("Se perderá tu personalización.", "Your customizations will be lost."))
             .setNegativeButton(t("Cancelar","Cancel"), null)
             .setPositiveButton(reset, (d, which) -> { o.reset(); app.changed(); }).show());

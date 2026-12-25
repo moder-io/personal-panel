@@ -1,7 +1,9 @@
 package io.moder.personalpanel;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.*;
+import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.view.*;
@@ -51,6 +53,14 @@ public class Panel extends Activity {
         bg.setCornerRadius(dp(radius));
         bg.setColor(color);
         return bg;
+    }
+
+    void action(View view, int radius, View.OnClickListener listener) {
+        int ripple = (o.accent & 0x00ffffff) | 0x38000000;
+        view.setForeground(new RippleDrawable(ColorStateList.valueOf(ripple), null,
+            shape(Color.WHITE, radius)));
+        view.setFocusable(true);
+        view.setOnClickListener(listener);
     }
 
     LinearLayout card(boolean highlight) {
@@ -178,7 +188,7 @@ public class Panel extends Activity {
             control.setBackground(shape(paused ? o.accent : o.tint, 24));
             control.setTextColor(paused ? o.bg : o.accent);
             control.setTypeface(Typeface.DEFAULT_BOLD);
-            control.setOnClickListener(v -> {
+            action(control, 24, v -> {
                 if (latest == null) return;
                 paused = !paused;
                 if (paused) stop(); else start();
@@ -199,7 +209,7 @@ public class Panel extends Activity {
                 warning.setMinHeight(dp(48));
                 warning.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                 warning.setVisibility(View.GONE);
-                warning.setOnClickListener(v -> showMetric(Tile.ALERTS));
+                action(warning, 16, v -> showMetric(Tile.ALERTS));
                 if (o.enabled("gauges", true)) overview();
                 favoritesHeader(large);
                 for (Tile tile : o.home()) tile(tile);
@@ -241,7 +251,7 @@ public class Panel extends Activity {
             }
             if (wide && i == page) tab.post(() -> tab.requestRectangleOnScreen(
                 new Rect(0, 0, tab.getWidth(), tab.getHeight()), true));
-            tab.setOnClickListener(v -> navigate(target));
+            action(tab, 18, v -> navigate(target));
         }
         setContentView(root);
         ScrollView current = scroll;
@@ -273,7 +283,7 @@ public class Panel extends Activity {
         edit.setMinHeight(dp(48));
         edit.setMinWidth(dp(64));
         edit.setGravity(Gravity.CENTER);
-        edit.setOnClickListener(v -> editFavorites());
+        action(edit, 16, v -> editFavorites());
     }
 
     private void overview() {
@@ -301,7 +311,7 @@ public class Panel extends Activity {
             caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             caption.setGravity(Gravity.CENTER);
             if (stacked) caption.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-            column.setOnClickListener(v -> showMetric(tile));
+            action(column, 20, v -> showMetric(tile));
         }
     }
 
@@ -335,14 +345,14 @@ public class Panel extends Activity {
             TextView arrow = label(heading, "›", 20, o.muted);
             arrow.setPadding(dp(12), 0, 0, 0);
             arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            card.setOnClickListener(v -> showMetric(tile));
+            action(card, 24, v -> showMetric(tile));
         } else {
             TextView pin = label(heading, "", 23, o.accent);
             pin.setGravity(Gravity.CENTER);
             pin.setWidth(dp(48));
             pin.setHeight(dp(48));
             updatePin(tile, pin);
-            pin.setOnClickListener(v -> {
+            action(pin, 24, v -> {
                 o.toggle(tile.name(), !o.enabled(tile.name(), tile.pinned));
                 updatePin(tile, pin);
                 pin.announceForAccessibility(pin.isSelected() ? t("Añadida al resumen","Added to overview")
