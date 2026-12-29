@@ -46,6 +46,8 @@ struct Task {
     done: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     starred: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    due: Option<chrono::NaiveDate>,
 }
 
 impl Profile {
@@ -58,6 +60,14 @@ impl Profile {
                 .any(|task| task.text.trim().is_empty() || task.text.len() > 800)
         {
             return Err("Notes or tasks exceed the supported limits".into());
+        }
+        if self
+            .tasks
+            .iter()
+            .filter_map(|task| task.due)
+            .any(|date| !(1..=9999).contains(&chrono::Datelike::year(&date)))
+        {
+            return Err("Task due date outside supported range".into());
         }
         if let Some(config) = &mut self.config {
             *config =
@@ -597,6 +607,23 @@ mod tests {
     }
 
     #[test]
+    fn task_deadlines_require_calendar_dates() {
+        let parse = |due: &str| {
+            serde_json::from_value::<Profile>(serde_json::json!({
+                "tasks": [{"text": "Test", "done": false, "due": due}]
+            }))
+        };
+        let mut profile = parse("2028-02-29").unwrap();
+        profile.validate().unwrap();
+        assert_eq!(
+            serde_json::to_value(profile).unwrap()["tasks"][0]["due"],
+            "2028-02-29"
+        );
+        assert!(parse("2027-02-29").is_err());
+        assert!(parse("0000-01-01").unwrap().validate().is_err());
+    }
+
+    #[test]
     fn oversized_profile_preserves_the_previous_file() {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("profile.json");
@@ -610,6 +637,7 @@ mod tests {
                 text: "\0".repeat(800),
                 done: false,
                 starred: false,
+                due: None,
             };
             500
         ];

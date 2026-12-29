@@ -14,12 +14,16 @@ function Gauge({value, label, lang, children}: {value?: number | null; label: st
 
 function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; lang: Language; readOnly: boolean}) {
   const [text, setText] = useState('');
+  const [due, setDue] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [starsOnly, setStarsOnly] = useState(false);
-  const [edit, setEdit] = useState<{index: number; text: string}>();
+  const [edit, setEdit] = useState<{index: number; text: string; due: string}>();
   const es = lang === 'es';
   const t = (spanish: string, english: string) => es ? spanish : english;
+  const today = new Date().toLocaleDateString('sv-SE');
+  const dateFormat = new Intl.DateTimeFormat(lang, {dateStyle: 'medium', timeZone: 'UTC'});
+  const dateProps = {type: 'date', min: '0001-01-01', max: '9999-12-31', 'aria-label': t('Fecha límite', 'Due date')};
   const full = profile.tasks.length >= 1000;
   const completed = profile.tasks.filter(task => task.done).length;
   const search = query.trim().toLocaleLowerCase(lang);
@@ -30,8 +34,9 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
   function add(event: FormEvent) {
     event.preventDefault();
     if (!text.trim() || full) return;
-    save({tasks: [...profile.tasks, {text: text.trim(), done: false}]});
+    save({tasks: [...profile.tasks, {text: text.trim(), done: false, due: due || undefined}]});
     setText('');
+    setDue('');
     setStarsOnly(false);
     setFilter('all');
     setQuery('');
@@ -41,6 +46,7 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
     <form className="task-controls" onSubmit={add}>
       <input type="text" required maxLength={200} disabled={readOnly || full} aria-label={t('Nueva tarea', 'New task')}
         placeholder={t('Nueva tarea', 'New task')} value={text} onChange={event => setText(event.target.value)} />
+      <input {...dateProps} disabled={readOnly || full} value={due} onChange={event => setDue(event.target.value)}/>
       <button disabled={readOnly || full}>{t('Añadir', 'Add')}</button>
     </form>
     {full && <p className="detail">{t('Límite de 1.000 tareas alcanzado.', 'The 1,000-task limit has been reached.')}</p>}
@@ -67,18 +73,25 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
       {edit?.index === index ? <form className="task-controls task-edit" onSubmit={event => {
         event.preventDefault();
         if (!edit.text.trim()) return;
-        save({tasks: profile.tasks.map((value, position) => position === index ? {...value, text: edit.text.trim()} : value)});
+        save({tasks: profile.tasks.map((value, position) => position === index ? {...value, text: edit.text.trim(), due: edit.due || undefined} : value)});
         setEdit(undefined);
       }}>
         <input autoFocus type="text" required maxLength={Math.max(200, task.text.length)} aria-label={t('Texto de la tarea', 'Task text')}
           value={edit.text} onChange={event => setEdit({...edit, text: event.target.value})}/>
+        <input {...dateProps} value={edit.due} onChange={event => setEdit({...edit, due: event.target.value})}/>
         <button>{t('Guardar', 'Save')}</button>
         <button type="button" onClick={() => setEdit(undefined)}>{t('Cancelar', 'Cancel')}</button>
       </form> : <>
         <label>
           <input type="checkbox" checked={task.done} disabled={readOnly} onChange={event =>
             save({tasks: profile.tasks.map((value, position) => position === index ? {...value, done: event.target.checked} : value)})}/>
-          <span>{task.text}</span>
+          <span>{task.text}
+            {task.due && <time dateTime={task.due}>
+              {!task.done && task.due < today && <strong>{t('Atrasada', 'Overdue')} · </strong>}
+              {!task.done && task.due === today && <strong>{t('Hoy', 'Today')} · </strong>}
+              {dateFormat.format(new Date(task.due))}
+            </time>}
+          </span>
         </label>
         <div className="task-actions">
           <button disabled={readOnly} aria-pressed={!!task.starred} aria-label={`${t('Destacar', 'Star')} · ${task.text}`}
@@ -86,7 +99,7 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
               position === index ? {...value, starred: !value.starred} : value)})}>
             {task.starred ? '★' : '☆'}
           </button>
-          <button disabled={readOnly} aria-label={`${t('Editar', 'Edit')} · ${task.text}`} onClick={() => setEdit({index, text: task.text})}>{t('Editar', 'Edit')}</button>
+          <button disabled={readOnly} aria-label={`${t('Editar', 'Edit')} · ${task.text}`} onClick={() => setEdit({index, text: task.text, due: task.due ?? ''})}>{t('Editar', 'Edit')}</button>
           <button disabled={readOnly} aria-label={`${t('Eliminar', 'Delete')} · ${task.text}`} onClick={() => {
             setEdit(undefined);
             save({tasks: profile.tasks.filter((_, position) => index !== position)});
