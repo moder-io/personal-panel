@@ -21,15 +21,25 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
   const [edit, setEdit] = useState<{index: number; text: string; due: string}>();
   const es = lang === 'es';
   const t = (spanish: string, english: string) => es ? spanish : english;
-  const today = new Date().toLocaleDateString('sv-SE');
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
   const dateFormat = new Intl.DateTimeFormat(lang, {dateStyle: 'medium', timeZone: 'UTC'});
   const dateProps = {type: 'date', min: '0001-01-01', max: '9999-12-31', 'aria-label': t('Fecha límite', 'Due date')};
   const full = profile.tasks.length >= 1000;
   const completed = profile.tasks.filter(task => task.done).length;
   const search = query.trim().toLocaleLowerCase(lang);
-  const visible = profile.tasks.map((task, index) => ({task, index})).filter(({task}) =>
-    (!starsOnly || task.starred) && (filter === 'all' || task.done === (filter === 'done')) && task.text.toLocaleLowerCase(lang).includes(search)
-  ).sort((a, b) => Number(!!b.task.starred) - Number(!!a.task.starred));
+  const visible = profile.tasks.map((task, index) => ({task, index})).filter(({task}) => {
+    if (starsOnly && !task.starred) return false;
+    if (!task.text.toLocaleLowerCase(lang).includes(search)) return false;
+    switch (filter) {
+      case 'open': return !task.done;
+      case 'done': return task.done;
+      case 'today': return !task.done && task.due === today;
+      case 'overdue': return !task.done && task.due && task.due < today;
+      case 'undated': return !task.done && !task.due;
+      default: return true;
+    }
+  }).sort((a, b) => Number(!!b.task.starred) - Number(!!a.task.starred));
 
   function add(event: FormEvent) {
     event.preventDefault();
@@ -59,6 +69,9 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
           onChange={event => { setEdit(undefined); setFilter(event.target.value); }}>
           <option value="all">{t('Todas', 'All')}</option>
           <option value="open">{t('Pendientes', 'Pending')}</option>
+          <option value="today">{t('Vencen hoy', 'Due today')}</option>
+          <option value="overdue">{t('Atrasadas', 'Overdue')}</option>
+          <option value="undated">{t('Pendientes sin fecha', 'Pending without date')}</option>
           <option value="done">{t('Completadas', 'Completed')}</option>
         </select>
         <button aria-pressed={starsOnly} onClick={() => { setEdit(undefined); setStarsOnly(!starsOnly); }}>
