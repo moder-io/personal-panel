@@ -44,6 +44,8 @@ struct Profile {
 struct Task {
     text: String,
     done: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    starred: bool,
 }
 
 impl Profile {
@@ -584,6 +586,17 @@ mod tests {
     }
 
     #[test]
+    fn tasks_keep_legacy_defaults_and_persist_stars() {
+        let legacy = serde_json::json!({"text": "Test", "done": false});
+        let mut task: Task = serde_json::from_value(legacy.clone()).unwrap();
+        assert!(!task.starred);
+        assert_eq!(serde_json::to_value(&task).unwrap(), legacy);
+        task.starred = true;
+        let saved = serde_json::to_string(&task).unwrap();
+        assert!(serde_json::from_str::<Task>(&saved).unwrap().starred);
+    }
+
+    #[test]
     fn oversized_profile_preserves_the_previous_file() {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("profile.json");
@@ -595,7 +608,8 @@ mod tests {
         profile.tasks = vec![
             Task {
                 text: "\0".repeat(800),
-                done: false
+                done: false,
+                starred: false,
             };
             500
         ];

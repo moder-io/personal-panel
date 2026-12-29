@@ -17,7 +17,7 @@ export interface Config {
   links: {name: string; url: string; group: string}[];
 }
 
-export interface Task { text: string; done: boolean }
+export interface Task { text: string; done: boolean; starred?: boolean }
 export interface Profile {config: Config | null; notes: string; tasks: Task[]; hideTray: boolean; notifications: boolean}
 export interface StartupIssues {config: string | null; profile: string | null}
 export interface Bootstrap {profile: Profile; config: Config; issues?: StartupIssues}

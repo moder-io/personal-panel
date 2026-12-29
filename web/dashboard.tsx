@@ -16,6 +16,7 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [starsOnly, setStarsOnly] = useState(false);
   const [edit, setEdit] = useState<{index: number; text: string}>();
   const es = lang === 'es';
   const t = (spanish: string, english: string) => es ? spanish : english;
@@ -23,14 +24,17 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
   const completed = profile.tasks.filter(task => task.done).length;
   const search = query.trim().toLocaleLowerCase(lang);
   const visible = profile.tasks.map((task, index) => ({task, index})).filter(({task}) =>
-    (filter === 'all' || task.done === (filter === 'done')) && task.text.toLocaleLowerCase(lang).includes(search)
-  );
+    (!starsOnly || task.starred) && (filter === 'all' || task.done === (filter === 'done')) && task.text.toLocaleLowerCase(lang).includes(search)
+  ).sort((a, b) => Number(!!b.task.starred) - Number(!!a.task.starred));
 
   function add(event: FormEvent) {
     event.preventDefault();
     if (!text.trim() || full) return;
     save({tasks: [...profile.tasks, {text: text.trim(), done: false}]});
     setText('');
+    setStarsOnly(false);
+    setFilter('all');
+    setQuery('');
   }
 
   return <>
@@ -51,6 +55,9 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
           <option value="open">{t('Pendientes', 'Pending')}</option>
           <option value="done">{t('Completadas', 'Completed')}</option>
         </select>
+        <button aria-pressed={starsOnly} onClick={() => { setEdit(undefined); setStarsOnly(!starsOnly); }}>
+          ★ {t('Destacadas', 'Starred')}
+        </button>
       </div>
     </>}
     {visible.length === 0 && <p className="detail">{profile.tasks.length
@@ -74,6 +81,11 @@ function Tasks({profile, save, lang, readOnly}: {profile: Profile; save: Save; l
           <span>{task.text}</span>
         </label>
         <div className="task-actions">
+          <button disabled={readOnly} aria-pressed={!!task.starred} aria-label={`${t('Destacar', 'Star')} · ${task.text}`}
+            onClick={() => save({tasks: profile.tasks.map((value, position) =>
+              position === index ? {...value, starred: !value.starred} : value)})}>
+            {task.starred ? '★' : '☆'}
+          </button>
           <button disabled={readOnly} aria-label={`${t('Editar', 'Edit')} · ${task.text}`} onClick={() => setEdit({index, text: task.text})}>{t('Editar', 'Edit')}</button>
           <button disabled={readOnly} aria-label={`${t('Eliminar', 'Delete')} · ${task.text}`} onClick={() => {
             setEdit(undefined);
