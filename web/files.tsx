@@ -7,6 +7,8 @@ import type { Language } from './types';
 interface Item {path: string; bytes: number}
 interface Report {
   root: string; scanned: number; skipped: number; truncated: boolean; duplicateCoverageLimited: boolean;
+  fileCount: number; totalBytes: number; duplicateGroups: number; duplicateBytes: number;
+  duplicateGroupBytes: number[];
   folders: Item[]; largest: Item[]; duplicates: string[][];
 }
 
@@ -27,13 +29,28 @@ export function FolderAnalysis({lang, run}: {lang: Language; run: Run}) {
     <h2>{es ? 'Análisis de carpetas' : 'Folder analysis'}</h2>
     <button disabled={busy} onClick={scan}>{busy ? es ? 'Analizando…' : 'Scanning…' : es ? 'Elegir carpeta' : 'Choose folder'}</button>
     {report && <>
-      <p className="detail">{report.root} · {report.scanned.toLocaleString(lang)} {es ? 'entradas' : 'entries'} · {report.skipped.toLocaleString(lang)} {es ? 'omitidas' : 'skipped'}</p>
-      {(report.truncated || report.duplicateCoverageLimited) && <p className="warning">{es ? 'Se alcanzó un límite del análisis.' : 'The scan reached a processing limit.'}</p>}
+      <div role="status">
+        <p><bdi>{report.root}</bdi></p>
+        <dl className="scan-summary">
+          <div><dt>{es ? 'Archivos contabilizados' : 'Files counted'}</dt><dd>{report.fileCount.toLocaleString(lang)}</dd></div>
+          <div><dt>{es ? 'Tamaño total' : 'Total size'}</dt><dd>{bytes(report.totalBytes, lang)}</dd></div>
+          <div><dt>{es ? 'Copias adicionales' : 'Extra copies'}</dt><dd>{bytes(report.duplicateBytes, lang)}</dd></div>
+        </dl>
+        <p className="detail">{report.scanned.toLocaleString(lang)} {es ? 'entradas' : 'entries'} · {report.skipped.toLocaleString(lang)} {es ? 'omitidas' : 'skipped'}</p>
+        {report.truncated && <p className="warning">{es ? 'Análisis parcial. Se alcanzó el límite de entradas. Elige una subcarpeta.' : 'Partial scan. Entry limit reached. Choose a subfolder.'}</p>}
+        {report.duplicateCoverageLimited && <p className="warning">{es ? 'No se pudieron comparar todos los archivos dentro del límite de 512 MiB.' : 'Some files could not be compared within the 512 MiB limit.'}</p>}
+      </div>
       <details open><summary>{es ? 'Carpetas que más ocupan' : 'Largest folders'}</summary><SizeList items={report.folders} lang={lang}/></details>
       <details><summary>{es ? 'Archivos más grandes' : 'Largest files'}</summary><SizeList items={report.largest} lang={lang}/></details>
-      <details><summary>{es ? 'Duplicados (64 KiB o más)' : 'Duplicates (64 KiB or larger)'}</summary>
-        {report.duplicates.length ? <ol>{report.duplicates.map((paths, index) => <li key={index}><ul>{paths.map(path => <li key={path}>{path}</li>)}</ul></li>)}</ol>
-          : <p className="detail">{es ? 'Sin coincidencias en el análisis' : 'No matches in the scan'}</p>}
+      <details><summary>{es ? 'Duplicados (64 KiB o más)' : 'Duplicates (64 KiB or larger)'} · {report.duplicateGroups.toLocaleString(lang)} {es ? 'grupos' : 'groups'}</summary>
+        {report.duplicates.length ? <>
+          <p className="detail">{es ? 'Se descuenta una copia por grupo. El espacio real en disco puede variar.' : 'One copy per group is excluded. Actual disk usage may vary.'}</p>
+          {report.duplicateGroups > report.duplicates.length && <p className="warning">{es ? 'Solo se muestran los 50 grupos con más bytes repetidos.' : 'Only the 50 groups with the most duplicate bytes are shown.'}</p>}
+          {report.duplicates.map((paths, index) => <details className="scan-group" key={paths[0]}>
+            <summary><strong>{bytes(report.duplicateGroupBytes[index], lang)}</strong> · {paths.length} {es ? 'archivos' : 'files'} · <bdi>{paths[0].split('/').pop()}</bdi></summary>
+            <ul>{paths.map(path => <li key={path}><bdi>{path}</bdi></li>)}</ul>
+          </details>)}
+        </> : <p className="detail">{es ? 'Sin coincidencias en el análisis' : 'No matches in the scan'}</p>}
       </details>
     </>}
   </section>;

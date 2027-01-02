@@ -20,6 +20,11 @@ const HASH_LIMIT: u64 = 512 * 1024 * 1024;
 pub struct Report {
     root: PathBuf,
     scanned: usize,
+    file_count: usize,
+    total_bytes: u64,
+    duplicate_groups: usize,
+    duplicate_bytes: u64,
+    duplicate_group_bytes: Vec<u64>,
     skipped: usize,
     truncated: bool,
     duplicate_coverage_limited: bool,
@@ -34,7 +39,7 @@ struct Size {
     bytes: u64,
 }
 
-fn digest(path: &Path) -> io::Result<Vec<u8>> {
+fn digest(path: &Path, device: u64, inode: u64, size: u64) -> io::Result<Vec<u8>> {
     let descriptor = nix::fcntl::open(
         path,
         nix::fcntl::OFlag::O_RDONLY
@@ -44,14 +49,15 @@ fn digest(path: &Path) -> io::Result<Vec<u8>> {
         nix::sys::stat::Mode::empty(),
     )?;
     let file = fs::File::from(descriptor);
-    if !file.metadata()?.is_file() {
+    let meta = file.metadata()?;
+    if !meta.is_file() || meta.dev() != device || meta.ino() != inode || meta.len() != size {
         return Err(io::Error::other("File changed during scan"));
     }
     let mut sha = Sha256::new();
-    let mut reader = file.take(HASH_LIMIT + 1);
+    let mut reader = file.take(size);
     let bytes = io::copy(&mut reader, &mut sha)?;
-    if bytes > HASH_LIMIT {
-        return Err(io::Error::other("File exceeded scan limit"));
+    if bytes != size || reader.into_inner().metadata()?.len() != size {
+        return Err(io::Error::other("File size changed during scan"));
     }
     Ok(sha.finalize().to_vec())
 }
@@ -62,6 +68,11 @@ fn scan(root: PathBuf) -> io::Result<Report> {
     let mut report = Report {
         root: root.clone(),
         scanned: 0,
+        file_count: 0,
+        total_bytes: 0,
+        duplicate_groups: 0,
+        duplicate_bytes: 0,
+        duplicate_group_bytes: Vec::new(),
         skipped: 0,
         truncated: false,
         duplicate_coverage_limited: false,
@@ -100,10 +111,17 @@ fn scan(root: PathBuf) -> io::Result<Report> {
                 continue;
             }
             let path = entry.path();
+            // JSON cannot represent non-UTF-8 paths. Keep the rest of the report usable.
+            if path.to_str().is_none() {
+                report.skipped += 1;
+                continue;
+            }
             if meta.is_dir() {
                 pending.push(path);
             } else if meta.is_file() && seen_inodes.insert(meta.ino()) {
                 let bytes = meta.size();
+                report.file_count += 1;
+                report.total_bytes = report.total_bytes.saturating_add(bytes);
                 if let Ok(relative) = path.strip_prefix(&root)
                     && relative.components().count() > 1
                     && let Some(top) = relative.components().next()
@@ -134,31 +152,42 @@ fn scan(root: PathBuf) -> io::Result<Report> {
         .sort_unstable_by_key(|folder| std::cmp::Reverse(folder.bytes));
     report.folders.truncate(40);
     let mut remaining = HASH_LIMIT;
-    let mut hashes: HashMap<Vec<u8>, Vec<PathBuf>> = HashMap::new();
+    let mut groups = Vec::new();
     let mut sizes: Vec<_> = sizes
         .into_iter()
         .filter(|(_, paths)| paths.len() > 1)
         .collect();
     sizes.sort_unstable_by_key(|entry| entry.0);
-    for (bytes, paths) in sizes {
-        for (_, path) in paths {
+    for (bytes, mut paths) in sizes {
+        if remaining / bytes < 2 {
+            report.duplicate_coverage_limited = true;
+            break;
+        }
+        paths.sort_unstable_by(|a, b| a.1.cmp(&b.1));
+        let mut hashes: HashMap<Vec<u8>, Vec<PathBuf>> = HashMap::new();
+        for (inode, path) in paths {
             if bytes > remaining {
                 report.duplicate_coverage_limited = true;
-                continue;
+                break;
             }
             remaining -= bytes;
-            match digest(&path) {
+            match digest(&path, device, inode, bytes) {
                 Ok(hash) => hashes.entry(hash).or_default().push(path),
                 Err(_) => report.skipped += 1,
             }
         }
+        for matches in hashes.into_values().filter(|paths| paths.len() > 1) {
+            let extra = bytes * (matches.len() as u64 - 1);
+            report.duplicate_bytes += extra;
+            groups.push((std::cmp::Reverse(extra), matches));
+        }
     }
-    report.duplicates = hashes
-        .into_values()
-        .filter(|paths| paths.len() > 1)
-        .collect();
-    report.duplicates.sort_unstable();
-    report.duplicates.truncate(50);
+    groups.sort_unstable();
+    report.duplicate_groups = groups.len();
+    for (std::cmp::Reverse(extra), paths) in groups.into_iter().take(50) {
+        report.duplicate_group_bytes.push(extra);
+        report.duplicates.push(paths);
+    }
     Ok(report)
 }
 
@@ -272,4 +301,70 @@ pub async fn create_backup(
     })
     .await
     .map_err(error)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::{ffi::OsStrExt, fs::symlink};
+
+    #[test]
+    fn counts_distinct_files_and_ranks_extra_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for (name, value) in [("a", 1), ("b", 1), ("c", 2), ("d", 2), ("e", 2), ("f", 3)] {
+            fs::write(root.join(name), vec![value; MIN_DUPLICATE as usize]).unwrap();
+        }
+        fs::hard_link(root.join("f"), root.join("alias")).unwrap();
+        symlink(root.join("a"), root.join("link")).unwrap();
+        fs::write(root.join(std::ffi::OsStr::from_bytes(b"\xff")), b"x").unwrap();
+        let report = scan(root.into()).unwrap();
+        assert_eq!(report.file_count, 6);
+        assert_eq!(report.total_bytes, 6 * MIN_DUPLICATE);
+        assert_eq!(report.skipped, 2);
+        assert_eq!(report.duplicate_bytes, 3 * MIN_DUPLICATE);
+        assert_eq!(
+            report.duplicate_group_bytes,
+            [2 * MIN_DUPLICATE, MIN_DUPLICATE]
+        );
+        assert_eq!(
+            report.duplicates[0],
+            ["c", "d", "e"].map(|name| root.join(name))
+        );
+        serde_json::to_string(&report).unwrap();
+    }
+
+    #[test]
+    fn reports_all_groups_even_when_only_fifty_are_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..51 {
+            for suffix in ["a", "b"] {
+                fs::write(
+                    dir.path().join(format!("{i}{suffix}")),
+                    vec![i; MIN_DUPLICATE as usize],
+                )
+                .unwrap();
+            }
+        }
+        let report = scan(dir.path().into()).unwrap();
+        assert_eq!(report.duplicate_groups, 51);
+        assert_eq!(report.duplicates.len(), 50);
+        assert_eq!(report.duplicate_bytes, 51 * MIN_DUPLICATE);
+        assert!(!report.duplicate_coverage_limited);
+    }
+
+    #[test]
+    fn skips_changed_files_and_oversized_pairs() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["a", "b"] {
+            let path = dir.path().join(name);
+            let file = fs::File::create(&path).unwrap();
+            let meta = file.metadata().unwrap();
+            file.set_len(HASH_LIMIT).unwrap();
+            assert!(digest(&path, meta.dev(), meta.ino(), meta.len()).is_err());
+        }
+        let report = scan(dir.path().into()).unwrap();
+        assert!(report.duplicate_coverage_limited);
+        assert!(report.duplicates.is_empty());
+    }
 }

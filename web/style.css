@@ -222,7 +222,11 @@ pre { margin: 0; padding: 12px; border-radius: 10px; background: var(--field); o
 .terminal-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); }
 .terminal-card .shortcuts { margin-bottom: 10px; }
 .terminal-screen { min-height: 260px; height: 52vh; overflow: hidden; border-radius: 9px; }
-.files-card { margin-top: 16px; }
+.files-card { margin-top: 16px; overflow-wrap: anywhere; }
+.scan-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.scan-summary dt { color: var(--muted); font-size: .87rem; }
+.scan-summary dd { margin: 0; font-weight: 700; font-size: 1.3rem; }
+.scan-group { padding-inline-start: 14px; border-inline-start: 2px solid var(--accent-ink); }
 .files-card details { margin-top: 10px; }
 .files-card details[open] > :not(summary) { animation: rise .28s var(--ease) both; }
 .files-card strong { white-space: nowrap; }
