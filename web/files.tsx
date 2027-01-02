@@ -42,7 +42,7 @@ export function FolderAnalysis({lang, run}: {lang: Language; run: Run}) {
       </div>
       <details open><summary>{es ? 'Carpetas que más ocupan' : 'Largest folders'}</summary><SizeList items={report.folders} lang={lang}/></details>
       <details><summary>{es ? 'Archivos más grandes' : 'Largest files'}</summary><SizeList items={report.largest} lang={lang}/></details>
-      <details><summary>{es ? 'Duplicados (64 KiB o más)' : 'Duplicates (64 KiB or larger)'} · {report.duplicateGroups.toLocaleString(lang)} {es ? 'grupos' : 'groups'}</summary>
+      <details><summary>{es ? 'Duplicados (64 KiB o más)' : 'Duplicates (64 KiB or larger)'} · {report.duplicateGroups.toLocaleString(lang)} {report.duplicateGroups === 1 ? es ? 'grupo' : 'group' : es ? 'grupos' : 'groups'}</summary>
         {report.duplicates.length ? <>
           <p className="detail">{es ? 'Se descuenta una copia por grupo. El espacio real en disco puede variar.' : 'One copy per group is excluded. Actual disk usage may vary.'}</p>
           {report.duplicateGroups > report.duplicates.length && <p className="warning">{es ? 'Solo se muestran los 50 grupos con más bytes repetidos.' : 'Only the 50 groups with the most duplicate bytes are shown.'}</p>}
